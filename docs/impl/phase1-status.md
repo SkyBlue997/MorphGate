@@ -1,8 +1,8 @@
 # Phase 1 进度记录
 
-**更新时间**：2026-10-12
+**更新时间**：2026-12-24
 **分支**：Phase 1 已通过 [PR #1](https://github.com/SkyBlue997/MorphGate/pull/1) 合并至 `master`（合并提交 `30e3963`）；远程历史分支为 `phase-1/edge-behind-cloudflare`。2026-10-07 公开前重写过一次提交历史（只去掉提交说明中的尾注，文件树不变），之前记录的提交号都已失效，本文件中的提交号均为重写后的。
-**状态**：Stage 1–3 与 Phase 1 之后的增补（I-36..I-42）完成；所有者站点自 2026-09-28 起以 monitor 模式运行，下一步是按规范 §17、§18 完成验收。
+**状态**：Stage 1–3 与 Phase 1 之后的增补（I-36..I-42）完成；所有者站点自 2026-09-28 起以 monitor 模式运行；验收还差 `cf audit` 全绿与真人浏览回归，随分段切到 enforce 一起完成（§3）。
 
 ## 1. 总体进度
 
@@ -51,12 +51,18 @@ Stage 3 集成验证（2026-09-28，本机 macOS arm64，共享 `target/`）：
 | 冒充爬虫 100% 识别 | 本机证明：`make lab-e2e` 的 `phase1-impersonator` 与 `mglab events impersonator` | WP-L1（完成） |
 | 不执行 JS 的脚本客户端在 enforce 下拿不到凭证 | 本机证明：`phase1-nonjs-clearance` 与 `mglab events clearance`；`edge/tests/challenge_flow.rs` | WP-L1、WP-E1c（完成） |
 | JA4 预研结论写入 ADR-0002 | 完成：链路可行、默认关闭、每握手约 0.5 µs，不以原始 JA4 做 `bind.tfp` 硬绑定 | WP-J1（完成） |
-| monitor 模式经 Cloudflare 连续运行 ≥ 1 周 | 运行中：所有者站点自 2026-09-28 起经 Cloudflare Tunnel 以 monitor 模式运行（已超过 1 周），已更新到最新版；待核对该期间的指标 | 所有者（§17 第 6 步） |
-| 附加延迟 p99 < 5 ms（`kind="site"`，I-31） | 指标已提供，待生产 / staging 数据 | 所有者 |
-| `mgctl cf audit` 全绿 | 工具已实现，待真实 zone | 所有者（§17 第 8 步） |
-| 真人浏览回归无功能破坏 | 未开始 | 所有者（§17 第 7 步） |
+| monitor 模式经 Cloudflare 连续运行 ≥ 1 周 | 完成：所有者站点自 2026-09-28 起经 Cloudflare Tunnel 以 monitor 模式运行；2026-10-13 至 2026-12-24 Edge 在线率与站点 active 均为 100% | 所有者（§17 第 6 步） |
+| 附加延迟 p99 < 5 ms（`kind="site"`，I-31） | 完成：生产上 2026-12-11 至 2026-12-24 每日 p99 均 < 1 ms | 所有者 |
+| `mgctl cf audit` 全绿 | 2026-10-12：21 项中 16 项通过、3 项不适用、1 项需人工确认（`precursor`）、1 项失败（第 18 项，此前 24 小时内有 1 次 `bad_secret_header`）；最近 7 天该计数为 0，待重跑 | 所有者（§17 第 8 步） |
+| 真人浏览回归无功能破坏 | 未开始，并入下面的第二段 | 所有者（§17 第 7 步） |
 
-下一步是所有者的运行步骤（规范 §17 运行手册）：核对 monitor 期间的指标（附加延迟 p99、信号缺失率、`bad_secret_header`、外部 Worker 等应为 0 的计数）、浏览器回归、`cf audit` 全绿，之后再讨论切到 enforce。远端 CI 的 `lab-e2e` 作业已通过；它使用回环测试环境，不替代真实站点验收。
+下一步是分三段切到 enforce（2026-12-24，所有者决定；路由级 `mode` 见 I-36）：
+
+1. 只对出挑战页的中转路由 enforce，在真实浏览器上走通。
+2. 登录相关路由，观察 7 天且至少 100 次真人验证；开启当天做真人浏览回归。
+3. 整站，观察 7 天；同时重跑 `cf audit`，完成其余验收项。
+
+任一已登录访客被拦截，或真人浏览器的验证通过率低于 90%，立即打开本机应急开关 `force_monitor`（[ADR-0011](../adr/0011-local-emergency-monitor-switch.md)）再查原因。只记录的模式看不出凭证签发之后才有的问题（例如换网络后凭证失效），所以第二段期间其余路由保持 monitor，先量出它们的频率。
 
 ## 4. 已知的低优先级遗留
 
@@ -78,8 +84,6 @@ Stage 3 集成验证（2026-09-28，本机 macOS arm64，共享 `target/`）：
 
 ## 6. 仍待所有者确认
 
-- 各 Cloudflare zone 的套餐（Free / Pro），Bot Fight Mode 当前是否开启。
-- 站点是否备案、源站所在区域。
-- 站点是否有登录（决定无障碍替代路径）；是否有站点产生收入（决定能否启用 JA4+）。
-- 真实 zone 上的实测项（规范 §19）：访客自带的 `CF-Worker` 头是否被 Cloudflare 删除；Cloudflare 如何透传源站的 414 / 431 / 425；`cf.tls_*` 字段在各套餐的可用性。
-- 首次 `mgctl crawler sync` 前，核对 `deploy/intel/crawler-registry.yaml` 中官方 IP 段 URL 与 UA 标识。
+- 真实 zone 上的实测项（规范 §19）：访客自带的 `CF-Worker` 头是否被 Cloudflare 删除；Cloudflare 如何透传源站的 414 / 431 / 425。
+
+Cloudflare 套餐、Bot Fight Mode、源站区域、站点是否有登录与收入，以及首次 `mgctl crawler sync`，在所有者的站点仓库中已有记录，不写进本仓库。

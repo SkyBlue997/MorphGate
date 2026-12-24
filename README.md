@@ -35,7 +35,7 @@ The design documents and ADRs are in Chinese. Code, comments and commit messages
 - **Design**: [01 Architecture](docs/01-architecture.md) · [02 Data flow](docs/02-data-flow.md) · [03 Risk scoring](docs/03-risk-scoring.md) · [04 Challenges and tokens](docs/04-challenge-and-tokens.md) · [05 AI agent policy](docs/05-ai-agent-policy.md) · [06 Policy, console and audit](docs/06-policy-console-observability.md) · [07 Roadmap](docs/07-roadmap.md) · [08 Upstream and Cloudflare](docs/08-upstream-and-cloudflare.md) · [09 Interactive challenge](docs/09-interactive-challenge.md) · [10 Threat model](docs/10-threat-model.md) · [ADRs](docs/adr/README.md)
 - **Implementation**: [Phase 1 spec](docs/impl/phase1-spec.md) · [Stage 2 handoff](docs/impl/stage2-handoff.md) · [Phase 2 spec](docs/impl/phase2-spec.md)
 - **Running a site**: [Getting started](docs/getting-started.md) · [Cloudflare setup checklist](adapters/cloudflare/README.md) · [Privacy notice template](docs/privacy-notice-template.md)
-- **Development**: [CLAUDE.md](CLAUDE.md) has the commands and the repository layout.
+- **Development**: [CLAUDE.md](CLAUDE.md) has the commands and working rules, [Getting started](docs/getting-started.md#repository-layout) the repository layout.
 
 ## License
 

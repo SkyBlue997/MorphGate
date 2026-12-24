@@ -2408,7 +2408,7 @@ Phase 1 规格 §16 的分层全部保留：单元测试、多语言共读的已
 | 真实低端设备上的哈希速率 | `pow_bits` / `a11y_bits` 的缺省值 | shadow 期 |
 | `T_pass` / `T_block` 与 §7.8 的特征权重 | `enforce` 能否开启 | shadow ≥ 7 天、且完成 §19 第 5 步的辅助技术样本之后 |
 | 微信等内置浏览器中 `visibilitychange` 与定时器在后台是否可靠 | 凭证刷新的时机（§12.5） | shadow 期 |
-| 所有者站点的 `cf audit` 第 18 项：RTT 信号 24 h 缺失率 69.7%（在 I-42 修正口径之前测得） | EDGE_TLS / RTT 信号的可用性 | 升级到含 I-42 的版本后重新测量；若仍偏高，检查 Transform Rule 字段在 HTTP/3 与连接复用下的可用性 |
+| 所有者站点的 `cf audit` 第 18 项：RTT 信号的缺失率 | EDGE_TLS / RTT 信号的可用性 | 已解决：升级到含 I-42 的版本后，2026-12-24 测得 7 天缺失率 0.17%（I-42 修正口径之前为 69.7%） |
 | 单机上 `mg:ev` v2 条目的实际大小与 Valkey 的内存占用 | `maxmemory` 的公式（§19 第 1b 步按每条 400 B 估算） | 第 1a、1b 步 |
 | 行为摘要的价值与隐私成本 | 是否开启 `telemetry_behavior` | shadow 之后 |
 | 大陆访客选用 Turnstile 后的实际效果：api.js 加载失败与超时的比例、siteverify 的结果、回退到内置验证的比例与多出的等待时间（D-70） | 是否在 `deny_countries` 中写入 `CN` | Turnstile 启用后的 shadow 期 |

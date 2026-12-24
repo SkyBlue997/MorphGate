@@ -11,7 +11,7 @@
 | Phase 0 | 基础 | 1–2 周 | Monorepo 骨架、ADR、数据模型、CI、STRIDE 初版、Validation Lab 骨架、compose 开发环境 |
 | Phase 1 | MVP：Cloudflare 之后的 Edge | 4–6 周 | 在自有站点 Cloudflare 之后以 monitor 模式运行的 Edge；`mgctl cf audit` |
 | Phase 2 | Web SDK 与自研交互式 Challenge | 5–7 周 | Web SDK v1、`cnf.jkt` 绑定、防重放、按住验证 + 无障碍路径、Provider trait + Turnstile 适配、近线 verdict |
-| Phase 3 | AI Agent 治理与控制面 | 5–7 周 | mg-control（配置签名移到大脑 VM）、签名配置包长轮询与吊销、Agent Registry、Web Bot Auth、Console v1、审计哈希链迁入控制面 |
+| Phase 3（推迟） | AI Agent 治理与控制面 | 5–7 周 | mg-control（配置签名移到大脑 VM）、签名配置包长轮询与吊销、Agent Registry、Web Bot Auth、Console v1、审计哈希链迁入控制面 |
 | Phase 4 | 分析与扩展 | 按需 | ClickHouse、GBDT、其他 UpstreamProfile、可选大陆验证码 Provider、图关联 |
 | Phase 5 | Morph 与加固 | 持续 | SDK 多态构建、动态表单字段、Privacy Pass / PAT、内存困难 PoW、PROXY protocol |
 
@@ -24,7 +24,7 @@ P0 (1-2w) --> P1 (4-6w) --> P2 (5-7w) --> P3 (5-7w)        main line: 15-22 week
 
 Phase 4 / 5 的单项可在 Phase 1 稳定后按需插入（例如某站点改用境内 CDN 时提前做对应 UpstreamProfile），不必等 Phase 3 结束。
 
-**当前进度**（2026-10-12）：Phase 0 完成；Phase 1 的实现阶段 1–3 已完成，所有者站点自 2026-09-28 起经 Cloudflare 以 monitor 模式运行，验收收尾由所有者进行（见 [Phase 1 实现进度](#phase-1-实现进度)）；Phase 2 的规格与实现阶段 1–3 已合入（见 [Phase 2 实现进度](#phase-2-实现进度)），接下来是所有者按 Phase 2 规格 §19 逐步启用。
+**当前进度**（2026-12-24）：Phase 0–2 的代码已全部合入。所有者站点自 2026-09-28 起经 Cloudflare 以 monitor 模式运行，Phase 2 的二进制、SDK 与 `schema_version = 2` 的配置包已上线，功能全部关闭（见 [Phase 1 实现进度](#phase-1-实现进度)、[Phase 2 实现进度](#phase-2-实现进度)）。接下来是近线检测以 shadow 上线，再分三段切到 enforce（[phase1-status §3](impl/phase1-status.md#3-验收状态与下一步)）；Phase 3 推迟（[已决策](#已决策) 第 6 条）。
 
 ## Phase 0：基础（1–2 周）
 
@@ -110,15 +110,15 @@ docs/                         design docs + adr/
 | 实现阶段 1 | 11 个并行工作包：`mg-core`、`mg-challenge`、`mg-intel`、`mg-edge-core`（4 个）、Go 策略编译器、`mgctl` 运维、Cloudflare 与情报同步、Web SDK 挑战页 | 完成 |
 | 实现阶段 2 | `mg-edge` 接线：骨架、决策、Challenge 端点、事件与指标；最终安全审查与本机端到端；审查后修复 I-29..I-32 | 完成 |
 | 实现阶段 3 | Validation Lab 验收场景与 `lab-e2e`、`direct_tls` 的 JA4 预研、设计文档勘误；集成裁决 I-33..I-35 | 完成 |
-| 所有者运行步骤 | 在真实 zone 上部署规则、monitor 周、浏览器回归、`cf audit` 全绿（[规格 §17](impl/phase1-spec.md#17-所有者运维手册代码之外)） | 进行中：monitor 自 2026-09-28 起运行（2026-10-12 更新） |
+| 所有者运行步骤 | 在真实 zone 上部署规则、monitor 周、浏览器回归、`cf audit` 全绿（[规格 §17](impl/phase1-spec.md#17-所有者运维手册代码之外)） | 进行中：monitor 自 2026-09-28 起运行，接下来分三段切到 enforce（2026-12-24 更新） |
 
 | 验收项 | 当前状态 |
 |---|---|
-| monitor 运行 ≥ 1 周 | 运行中：自 2026-09-28 起（已超过 1 周），待核对该期间的指标 |
-| 附加延迟 p99 < 5 ms | 指标已提供（`kind="site"`），待生产数据 |
+| monitor 运行 ≥ 1 周 | 完成：自 2026-09-28 起运行 |
+| 附加延迟 p99 < 5 ms | 完成：生产上每日 p99 < 1 ms（`kind="site"`） |
 | 冒充爬虫 100% 识别；非 JS 客户端拿不到凭证 | `make lab-e2e` 本机通过：已定结果的冒充请求 13/13 为 `impersonator` 且被阻断，6 个真爬虫请求已验证；4 次挑战提交无一成功，受保护路由 0 个请求到达源站。CI 的 `lab-e2e` 作业已通过 |
-| `mgctl cf audit` 全绿 | 工具已实现，待在真实 zone 上运行 |
-| 真人浏览回归 | 待所有者执行 |
+| `mgctl cf audit` 全绿 | 已在真实 zone 上运行，剩两项待处理（[phase1-status §3](impl/phase1-status.md#3-验收状态与下一步)） |
+| 真人浏览回归 | 待所有者执行，并入 enforce 的第二段 |
 | JA4 预研结论 | 完成（[ADR-0002 勘误](adr/0002-edge-pingora-boringssl.md#勘误2026-09-28ja4-预研)）：链路可行、每握手约 0.5 µs、`ja4_spike` 缺省关闭；不以原始 JA4 做 `bind.tfp` 硬绑定 |
 
 ## Phase 2：Web SDK 与自研交互式 Challenge（5–7 周）
@@ -162,7 +162,7 @@ Phase 2 的验收口径（证据与责任人见 [规格 §20](impl/phase2-spec.m
 | 实现阶段 1 | 7 个并行工作包：`mg-core` Provider 与交互评估（R4）、`mg-challenge` 原语（R5）、`mg-edge-core` 状态 / 事件 / 配置包（C5）与出站 HTTP（C6）、Go 站点 YAML 与 `mgctl turnstile`（G4）、近线 worker（N1）、Web SDK v1（W2） | 完成（PR #22–#30） |
 | 实现阶段 2 | `mg-edge` 依次接线：交互式与 SDK manifest v2 切换（E2a）、证明 / 刷新 / 遥测 / 观测（E2b）、Turnstile（E2c） | 完成（PR #32–#37） |
 | 实现阶段 3 | Validation Lab 的 Phase 2 场景与近线端到端（L2）；设计文档勘误、威胁模型 v1、ADR-0011、隐私说明模板（D2） | 完成（PR #39、#40） |
-| 所有者运行步骤 | Phase 1 验收收尾、本机 Valkey、模板接入、分路由启用证明与交互式、辅助技术实测、隐私说明、可选 Turnstile（[规格 §19](impl/phase2-spec.md#19-所有者运维手册代码之外)） | 未开始 |
+| 所有者运行步骤 | Phase 1 验收收尾、本机 Valkey、模板接入、分路由启用证明与交互式、辅助技术实测、隐私说明、可选 Turnstile（[规格 §19](impl/phase2-spec.md#19-所有者运维手册代码之外)） | 进行中：第 1a、2、3a–3c 步完成（2026-10-12）；近线检测待上线；证明、交互式与 Turnstile 暂不开 |
 
 | 验收项 | 当前状态 |
 |---|---|
@@ -174,6 +174,13 @@ Phase 2 的验收口径（证据与责任人见 [规格 §20](impl/phase2-spec.m
 | 附加延迟 p99 < 5 ms（含证明校验）；升级二进制不改变线上行为 | `schema_version = 1` 的 Edge 测试通过；生产数据待所有者 |
 
 ## Phase 3：AI Agent 治理与控制面（5–7 周）
+
+**推迟**（2026-12-24，所有者决定）。现在只有一个站点，配置包很少改动，`mgctl` 足够；AI Agent 与爬虫只占很小一部分流量。出现下面任一情况时再做：
+
+- 接入第二个站点，或每周都要改策略：控制面服务、配置下发、Console、后台安全与审计。
+- 需要给某个 AI Agent 单独授权：Agent 治理与 Web Bot Auth。
+
+例外是 Console 中的策略回放模拟：它对调整评分现在就有用，先以命令行工具的形式提前做。
 
 | 领域 | 内容 |
 |---|---|
@@ -277,6 +284,7 @@ Phase 2 对上表的修正（D-70）："Turnstile 在中国大陆不受支持"�
 | 3 | 部署在公有云 | 精简拓扑：Cloudflare → Tunnel → Edge（systemd）→ 源站，外加一台大脑 VM；不用 Kubernetes |
 | 4 | 交互式 Challenge **自研**，并接入 Cloudflare（前置 CDN + Turnstile 可选 Provider） | Phase 2 做自研按住验证、无障碍路径与 Provider trait；Turnstile 只用于非大陆访客且必须可回退 |
 | 5 | 平台**仅所有者自用**，只用于其几个网站 | 去掉多租户、SaaS、多人审批；工期按单人估算；成本是一级约束 |
+| 6 | 先切到 enforce，**Phase 3 推迟**（2026-12-24） | 近线检测先以 shadow 上线，再分三段 enforce；[Phase 3](#phase-3ai-agent-治理与控制面57-周) 等触发条件出现再做 |
 
 Phase 2：第 4 条中"Turnstile 只用于非大陆访客"由所有者决定 D-70（2026-10-12）改为：大陆与国家未知的访客也可以选用，失败时自动回退，所有者可按国家排除。
 
@@ -284,16 +292,12 @@ Phase 2：第 4 条中"Turnstile 只用于非大陆访客"由所有者决定 D-7
 
 | 问题 | 影响 | 最晚何时需要 |
 |---|---|---|
-| 各 Cloudflare zone 的套餐（Free / Pro） | Tier 1 用 Worker（Free）还是 Snippet（Pro 及以上）；Skip 规则能否跳过 SBFM（Free 无 SBFM，只能跳过 products）；可选 MessageMAC Cookie 优化仅 Pro 及以上 | Phase 1 开始前 |
-| 站点是否备案 / 是否有大陆主机 | 源站区域（未备案默认香港 / 东京 / 新加坡）；是否需要境内 CDN 的 profile（`esa` / `edgeone`，Phase 4） | Phase 1 部署前 |
-| 源站所在云与区域 | Edge 与 Valkey 必须同区域 / 同 VPC；大脑 VM 选址；云安全组同步目标 | Phase 1 部署前 |
-| 站点是否有登录 | 无障碍替代方式（passkey 或邮件链接） | Phase 2 开始前 |
-| 站点是否有收入（广告、付费内容） | JA4+ 能否启用 | 启用 JA4+ 之前（不阻塞主线） |
-| Bot Fight Mode 当前是否开启 | Free 区需关闭，否则会在 `/__mg/*` 前插入不可控挑战 | Phase 1 monitor 上线前 |
-| 真实 zone 上的实测项：经 Tunnel 到达的 `CF-Connecting-IP`；访客自带的 `CF-Worker` 头是否被 Cloudflare 删除或覆盖；Cloudflare 是否把源站的 414 / 431 / 425 原样回传；`cf.tls_*` 字段在各套餐与 HTTP/3 下的可用性及 `ciphers_sha1` 的有效拼写；`bot_management` 接口在各套餐下的字段；挑战页经 Cloudflare 后的 `cf-cache-status` 是否为 `DYNAMIC` / `BYPASS` | 客户端 IP；`CF-Worker` 不被删除时访客只能让自己被 403；EDGE_TLS 缺失告警的噪声；`cf audit` 第 9、10、16 项的自动化程度；超长请求与早期数据的用户体验；缓存泄漏 | Phase 1 monitor 周内（[规格 §19](impl/phase1-spec.md#19-待实测与未决)；Valkey ACL 一项已在 9.1.2 上实测通过） |
-| 首次 `mgctl crawler sync` 前核对官方 IP 段 URL 与 UA 标识 | 源文件中的 URL 取自规格、未用工具重新抓取；失效的 URL 首次同步即失败 | 首次同步前 |
+| 真实 zone 上的实测项：访客自带的 `CF-Worker` 头是否被 Cloudflare 删除或覆盖；Cloudflare 是否把源站的 414 / 431 / 425 原样回传；`cf.tls_*` 字段在 HTTP/3 下的可用性；挑战页经 Cloudflare 后的 `cf-cache-status` 是否为 `DYNAMIC` / `BYPASS` | `CF-Worker` 不被删除时访客只能让自己被 403；超长请求与早期数据的用户体验；缓存泄漏 | 整站 enforce 之前（[规格 §19](impl/phase1-spec.md#19-待实测与未决)） |
+| 站点开始有收入时 | JA4+ 能否启用（[ADR-0009](adr/0009-ja4-only-licensing.md)） | 启用 JA4+ 之前（不阻塞主线） |
 
-Phase 2：站点账号替代路径推迟（D-56），"站点是否有登录"不再阻塞 Phase 2。Phase 2 新增的待实测项见 [规格 §21](impl/phase2-spec.md#21-待实测与未决)：Turnstile 的若干服务端行为、`cf-mitigated` 的频率、Safari 的密钥丢失率、禁用 JIT 环境下的 PoW 耗时、低端设备的哈希速率、评分阈值、内置浏览器的后台定时器、`mg:ev` v2 的实际大小，以及大陆访客选用 Turnstile 后的实际效果。
+Cloudflare 套餐、备案与源站区域、是否有登录、Bot Fight Mode 与首次情报同步，在所有者的站点仓库中已有答案，不写进本仓库。
+
+Phase 2 新增的待实测项见 [规格 §21](impl/phase2-spec.md#21-待实测与未决)。
 
 ## 参考
 

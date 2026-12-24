@@ -160,7 +160,7 @@
 | **Audit Log** | 控制面 | 追加写、哈希链；每日锚点签名后写入对象存储（云厂商支持时开启对象锁） | 有状态 | P1 `mgctl` 本地哈希链日志；P3 起由控制面承载 |
 | **Validation Lab** | 测试 | 在自有目标上回放标注流量并评估检测效果；目标白名单在工具内强制 | — | P0 |
 
-**Phase 1 的代码划分**（依赖方向与版本见 [规格 §1.2](impl/phase1-spec.md#12-rust-crate-与依赖)，目录见 [CLAUDE.md](../CLAUDE.md)）
+**Phase 1 的代码划分**（依赖方向与版本见 [规格 §1.2](impl/phase1-spec.md#12-rust-crate-与依赖)，目录见[入门文档](getting-started.md#repository-layout)）
 
 | crate / 包 | 内容 | 约束 |
 |---|---|---|
