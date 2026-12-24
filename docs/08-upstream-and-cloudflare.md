@@ -433,7 +433,7 @@ Phase 1 由所有者在工作站运行 `mgctl cf audit --site-config <site.yaml>
 | 15 | `rocket_loader` | `off`，或 `--sdk-dir` 模板的 SDK 标签带 `data-cfasync="false"` | `settings/rocket_loader` + 本地模板 | 警告 |
 | 16 | `ai_bot_policy` | 与 [05](05-ai-agent-policy.md) 的单一权威一致：模式 A 全部 Allow；字段缺失时 manual | `bot_management` | 警告 |
 | 17 | `precursor` | 关闭 | 没有读取接口：总是 manual，`--ack` 确认 | 警告 |
-| 18 | `runtime_metrics` | 24 h 增量：`mg_cf_connecting_ip_missing_total`、`mg_upstream_auth_failures_total{reason="bad_secret_header"}`、`mg_cf_foreign_worker_total` 为 0（错误）；`mg_upstream_signal_missing_total` 缺失率 < 1%，不含 `hdr-names`（警告，I-12）；没有 `mg_requests_total` 样本时 warn，样本非有限值时失败；无 `--vm-url` 时 skip。`/__mg/*` 的 `cf-cache-status: HIT` 与 `mg_double_challenge_total` 在 Phase 2 由 SDK 提供 | VictoriaMetrics `/api/v1/query` | 错误 / 警告 |
+| 18 | `runtime_metrics` | 24 h 增量：`mg_cf_connecting_ip_missing_total`、`mg_upstream_auth_failures_total{reason="bad_secret_header"}` 为 0（错误）；`mg_cf_foreign_worker_total` 只报告增量（I-60）；`mg_upstream_signal_missing_total` 缺失率 < 1%，不含 `hdr-names`（警告，I-12）；没有 `mg_requests_total` 样本时 warn，样本非有限值时失败；无 `--vm-url` 时 skip。`/__mg/*` 的 `cf-cache-status: HIT` 与 `mg_double_challenge_total` 在 Phase 2 由 SDK 提供 | VictoriaMetrics `/api/v1/query` | 错误 / 警告 |
 | 19 | `ip_snapshot_age` | `--cf-ips` 工件旁 `.state.json` 的 `last_success` 在 48 小时内；无参数时 skip | 本地文件 | 警告 |
 | 20 | `optional_rules` | 报告 `/__mg/` 洪泛限速规则是否存在 | `http_ratelimit` 入口规则集 | 提示 |
 | 21 | `always_use_https` | 开启（`__Host-` 凭证 Cookie 只在 https 下保存，D-32）；另报告 HSTS 是否开启 | `settings/always_use_https` | 错误 |

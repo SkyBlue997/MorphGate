@@ -449,7 +449,8 @@ func TestAuditRuntimeMetrics(t *testing.T) {
 		detail string
 	}{
 		{"zero", map[string]string{"mg_requests_total": "5000"}, 0, StatusPass, "worst signal missing rate 0.00%"},
-		{"foreign worker", map[string]string{"mg_cf_foreign_worker_total": "3"}, 0, StatusFail, "mg_cf_foreign_worker_total"},
+		// Other people's Workers, refused with 403: reported, not a failure.
+		{"foreign worker", map[string]string{"mg_cf_foreign_worker_total": "3", "mg_requests_total": "5000"}, 0, StatusPass, "mg_cf_foreign_worker_total +3 (refused with 403)"},
 		{"missing ip", map[string]string{"mg_cf_connecting_ip_missing_total": "1"}, 0, StatusFail, "mg_cf_connecting_ip_missing_total"},
 		{"bad secret", map[string]string{"bad_secret_header": "12"}, 0, StatusFail, "bad_secret_header"},
 		{"missing rate", map[string]string{"mg_upstream_signal_missing_total": "50", "mg_requests_total": "1000"}, 0, StatusWarn, "5.00%"},

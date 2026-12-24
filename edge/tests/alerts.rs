@@ -364,7 +364,7 @@ fn daily_check_flags_each_condition() {
         "ALERT mg_interactive_available{site=\"blog\"} = 0",
         "ALERT MG-Proof failures 10 / 100",
         "ALERT mg-nearline backlog 20000",
-        "ALERT cf audit 18: mg_cf_foreign_worker_total +1",
+        "INFO cf audit 18: mg_cf_foreign_worker_total +1 (refused with 403)",
         "ALERT Turnstile unavailable or misconfigured 6 / 10 = 0.6000",
         "ALERT Turnstile disabled: mg_provider_state{provider=\"turnstile\",site=\"blog\",state=\"disabled\"}",
     ] {
