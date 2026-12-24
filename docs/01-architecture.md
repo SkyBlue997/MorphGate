@@ -174,7 +174,7 @@
 **Phase 2 的组件**（[规格 §1](impl/phase2-spec.md#1-架构)；D-xx 见规格 [§0.3](impl/phase2-spec.md#03-决定与偏离)）：
 - **InteractiveChallengeProvider**：`self_hold`、`pow_a11y` 与 Provider 选择、交互评估、失败升级、刷新判定都是 mg-core 中的纯函数。Turnstile 不实现该 trait：siteverify 在 `mg-edge-core` 的 `outbound` 模块（`OutboundHttp` 的唯一实现，只在后台服务上运行）。所有者决定大陆访客也可以选用 Turnstile，失败自动回退；`tencent` / `aliyun_v2` 不再规划（D-70）。
 - **Near-line Worker**：Go 命令 `mg-nearline`，窗口状态在 worker 内存中，不在 Valkey；检测器 v1 有扫描器、凭证共享、挑战滥用、高速率四个，verdict 只抬高风险（D-53，[02 §4](02-data-flow.md#4-近线会话与实体分析)）。
-- **Web SDK v1**：版本 0.3.0，站点模板自己引用 `/__mg/s/mg.js`，不做 Edge 侧注入（D-39）。
+- **Web SDK v1**：版本 0.3.x，站点模板自己引用 `/__mg/s/mg.js`，不做 Edge 侧注入（D-39）。
 - **新增代码**：`mg-challenge` 增加交互式 C、PoW v2、JWK / ES256 验签（`aws-lc-rs`，只验签）、`MG-Proof`、凭证 v2 与 Turnstile `cData`；`mg-edge-core` 增加 `jti` 与 token 重放集合、`mg:ev` v2、唯一的遥测解析、关闭时的事件刷写与出站 HTTP；Go 增加 `internal/turnstile`、`internal/nearline` 与 `cmd/mg-nearline`。没有新增 crate。
 
 ## 6. 接入模式

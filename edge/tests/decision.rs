@@ -385,7 +385,7 @@ fn enforce_blocks_and_rate_limits() {
     assert_eq!(r.status, 403);
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("x-frame-options"), Some("DENY"));
-    assert!(r.body.contains("如有疑问请联系站点所有者"), "{}", r.body);
+    assert!(r.body.contains("告诉网站管理员"), "{}", r.body);
     assert!(!r.has_header_prefix("mg-"), "{}", r.head);
 
     // The limiter: the second request of one client is 429 + Retry-After.
@@ -445,7 +445,7 @@ fn unknown_client_ip_and_early_data() {
     );
     assert_eq!(r.status, 429, "{}", r.head);
     assert_eq!(r.header("retry-after"), Some("5"));
-    assert!(r.body.contains("请求过多"));
+    assert!(r.body.contains("访问过于频繁"));
     let line = answered_log(&edge, &r.body);
     assert!(line.contains(" rule=hard.client_ip_unknown "), "{line}");
 

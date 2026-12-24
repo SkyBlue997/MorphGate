@@ -120,7 +120,7 @@ The source archive deliberately includes test keys, TLS private keys, synthetic 
 | `proto/morphgate/v1/` | Shared protobuf contract. Rust: `proto/rust` (`mg-proto`, protox in build.rs). Go: generated into `control-plane/gen` and committed |
 | `control-plane/` | Go module: `cmd/mgctl`, `cmd/mg-control` (Phase 3), `cmd/mg-nearline` (Phase 2 near-line worker: consumes `mg:ev`, writes verdicts through `mg_verdict_put`), `internal/...` |
 | `lab/` | Go module: Validation Lab (`internal/guard` allowlist, `internal/replay`, `internal/events` for the acceptance checks, `cmd/mglab`; `testdata/scenarios` and `testdata/e2e` for `make lab-e2e`; `Dockerfile` for the isolated compose network) |
-| `sdk/web/` | TypeScript Web SDK assets (`@ermiaodada/morphgate-web-sdk`, pnpm, esbuild, vitest; v1 is 0.3.0 with manifest v2, published by `.github/workflows/publish-sdk.yml` with npm provenance); npm packing checks the seven-file archive and an offline consumer installation |
+| `sdk/web/` | TypeScript Web SDK assets (`@ermiaodada/morphgate-web-sdk`, pnpm, esbuild, vitest; v1 is 0.3.x with manifest v2, published by `.github/workflows/publish-sdk.yml` with npm provenance); npm packing checks the seven-file archive and an offline consumer installation |
 | `adapters/cloudflare/` | Transform Rule, Cache Rule, WAF Skip, Snippet and Worker templates for the owner's zone; its README is the owner's setup checklist |
 | `adapters/origin/` | Reference `MG-Origin-Auth` check (Node, `node:crypto` only) that the owner's origin copies to verify Edge → origin requests (spec I-38) |
 | `deploy/intel/` | Owner-maintained crawler registry source (`crawler-registry.yaml`), input to `mgctl crawler sync` |

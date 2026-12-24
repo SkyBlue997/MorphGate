@@ -93,8 +93,12 @@ describe("templates/challenge.v2.html: contract (§12.3)", () => {
       "Verify automatically (slower)",
       "页面没有响应？请更新浏览器或换用其他浏览器 · 请求 ID：",
       "Page not responding? Please update your browser or use another one · Request ID: ",
-      "此页面需要启用 JavaScript 完成验证。请求 ID：",
-      "JavaScript is required to complete this check. Request ID: ",
+      "正在检查浏览器，不需要任何操作。通常几秒后会自动打开要访问的页面。",
+      "Checking your browser. There is nothing to do: the page you asked for usually opens within a few seconds.",
+      "如果仍然失败，请换一个浏览器，或关闭 VPN 后再试。",
+      "If it keeps failing, try another browser, or turn off your VPN and try again.",
+      "此页面需要 JavaScript 才能完成验证。请在浏览器设置中开启，再重新打开页面。",
+      "This check needs JavaScript. Turn it on in your browser settings, then open the page again.",
       "排查问题",
       "Troubleshoot",
       "隐私说明",
@@ -189,6 +193,28 @@ describe("templates/challenge.v2.html: style rules (§12.3), one test each", () 
     expect(rule("#mg-stuck")).toMatch(/visibility:\s*hidden;\s*animation:\s*mg-reveal 0s 10s forwards/);
     expect(STYLE).toContain("@keyframes mg-reveal { to { visibility: visible; } }");
     expect(rule("[data-mg-phase] #mg-stuck")).toMatch(/display:\s*none/);
+  });
+
+  it("a failed page drops the promise to go on by itself and says what else to try (I-61)", () => {
+    expect(rule('.hint, [data-mg-phase="retry"] .spin, [data-mg-phase="retry"] .lead')).toMatch(/display:\s*none/);
+    expect(rule('[data-mg-phase="retry"] .hint')).toMatch(/display:\s*block/);
+    // Interactive pages have their own failure texts. Same specificity: the later rule wins.
+    expect(rule('[data-mg-type="interactive"] .hint')).toMatch(/display:\s*none/);
+    expect(STYLE.indexOf('[data-mg-type="interactive"] .hint')).toBeGreaterThan(STYLE.indexOf('[data-mg-phase="retry"] .hint {'));
+  });
+
+  it("nothing jumps when the SDK starts: the spinner keeps its place, #mg-stuck takes none (I-61)", () => {
+    expect(rule(".spin")).toMatch(/visibility:\s*hidden/);
+    expect(rule('[data-mg-phase="start"] .spin, [data-mg-phase="work"] .spin')).toMatch(/visibility:\s*visible/);
+    expect(rule("#mg-stuck")).toMatch(/position:\s*absolute;\s*top:\s*100%/);
+    expect(rule("main")).toMatch(/position:\s*relative/);
+    expect(rule(".host")).toMatch(/min-height:/);
+  });
+
+  it("without JavaScript the waiting texts are hidden (I-61)", () => {
+    const head = T.slice(0, T.indexOf("</head>"));
+    const css = /<noscript><style nonce="\{\{nonce\}\}">([^<]*)<\/style><\/noscript>/.exec(head)?.[1] ?? "";
+    expect(rule(".host, .spin, .lead, #mg-status, #mg-stuck", css)).toMatch(/display:\s*none/);
   });
 
   it("interactive pages start with an empty status and no spinner", () => {

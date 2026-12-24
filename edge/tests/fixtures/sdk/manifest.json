@@ -1,11 +1,11 @@
 {
   "v": 2,
-  "build": "62c38f7612e462f2",
-  "sdk": "mg.62c38f7612e462f2.js",
+  "build": "faa1602917b7c7ec",
+  "sdk": "mg.faa1602917b7c7ec.js",
   "files": {
-    "mg.62c38f7612e462f2.js": "62c38f7612e462f287a5dc468e82c14612c2bddaa4bb2322e71937190eff9b8c"
+    "mg.faa1602917b7c7ec.js": "faa1602917b7c7eca0e43a0e0b1abce50eeb338c31e994194972c6087ee3e0bb"
   },
   "templates": {
-    "challenge.html": "2fd368ecff498f53714b6458f5fcdf9efffcab42acb9e0b95443145dada82a0e"
+    "challenge.html": "3178ea3d36d82bb3da33b3fff906ec99b75456d3ff96c151a6d53286c752fac4"
   }
 }

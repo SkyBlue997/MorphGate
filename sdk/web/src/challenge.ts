@@ -320,18 +320,20 @@ export const MESSAGES: Readonly<Record<Language, Readonly<Record<StatusKey, stri
   zh: {
     verifying: "正在验证，请稍候…",
     retrying: "验证未通过，正在重试…",
-    returning: "验证完成，正在返回…",
+    returning: "正在打开页面…",
     failed: "验证失败，请重试",
     timeout: "验证时间过长，请重试",
   },
   en: {
     verifying: "Verifying your browser…",
     retrying: "Verification did not pass. Retrying…",
-    returning: "Verified. Returning to the page…",
+    returning: "Opening the page…",
     failed: "Verification failed. Please try again.",
     timeout: "Verification is taking too long. Please try again.",
   },
 };
+
+const TITLES: Readonly<Record<Language, string>> = { zh: "安全验证", en: "Security check" };
 
 /** The page language the Edge chose (`<html lang>`): zh-* or en. */
 export function pickLanguage(lang: string | null | undefined): Language {
@@ -607,6 +609,19 @@ export async function runChallenge(deps: ChallengeDeps): Promise<ChallengeOutcom
 // ---------------------------------------------------------------------------
 // Browser wiring
 
+/** Say which site is asking, in the title and in the template's optional `#mg-host` (I-61). */
+function nameSite(doc: Document): void {
+  try {
+    const host = doc.location.hostname;
+    if (host === "") return;
+    doc.title = `${host} · ${TITLES[pickLanguage(doc.documentElement.getAttribute("lang"))]}`;
+    const line = doc.getElementById("mg-host");
+    if (line !== null) line.textContent = host;
+  } catch {
+    // The page works without its name.
+  }
+}
+
 function domView(doc: Document, root: Element): ChallengeView {
   const messages = MESSAGES[pickLanguage(doc.documentElement.getAttribute("lang"))];
   return {
@@ -783,6 +798,7 @@ export function startChallenge(
     const root = doc.getElementById("mg-challenge");
     if (root === null || root.hasAttribute("data-mg-phase")) return null;
     root.setAttribute("data-mg-phase", "start");
+    nameSite(doc);
     const page = readChallengePage(root);
     if (page.type === "interactive" && page.ix !== null && rt !== null) {
       return startInteractive(doc, root, page, rt, scriptSrc).catch(() => {

@@ -806,7 +806,7 @@ describe("startChallenge (browser wiring)", () => {
     vi.unstubAllGlobals();
   });
 
-  function fakeDocument(lang: string, attributes: Record<string, string>): { doc: Document; root: FakeElement; status: FakeElement; retry: FakeElement; body: FakeElement } {
+  function fakeDocument(lang: string, attributes: Record<string, string>): { doc: Document; root: FakeElement; status: FakeElement; retry: FakeElement; body: FakeElement; host: FakeElement } {
     const root = new FakeElement("main");
     for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
     const status = new FakeElement("p");
@@ -816,14 +816,17 @@ describe("startChallenge (browser wiring)", () => {
     const body = new FakeElement("body");
     const html = new FakeElement("html");
     html.setAttribute("lang", lang);
-    const byId: Record<string, FakeElement> = { "mg-challenge": root, "mg-status": status, "mg-retry": retry };
+    const host = new FakeElement("p");
+    const byId: Record<string, FakeElement> = { "mg-challenge": root, "mg-status": status, "mg-retry": retry, "mg-host": host };
     const doc = {
+      title: "",
+      location: { hostname: "shop.example" },
       documentElement: html,
       body,
       getElementById: (id: string) => byId[id] ?? null,
       createElement: (tag: string) => new FakeElement(tag),
     } as unknown as Document;
-    return { doc, root, status, retry, body };
+    return { doc, root, status, retry, body, host };
   }
 
   it("runs the real flow end to end on a challenge page (main-thread PoW, real timers)", async () => {
@@ -855,6 +858,25 @@ describe("startChallenge (browser wiring)", () => {
     expect(page.retry.hasAttribute("hidden")).toBe(false);
     expect(page.retry.getAttribute("href")).toBe(RET);
     expect(page.root.getAttribute("data-mg-phase")).toBe("retry");
+  });
+
+  it("names the site in the page and the title, in the page's language (I-61)", async () => {
+    const zh = fakeDocument("zh-CN", { "data-mg-state": "failed", "data-mg-c": "", "data-mg-ret": RET });
+    await startChallenge(zh.doc, SCRIPT_SRC);
+    expect(zh.host.textContent).toBe("shop.example");
+    expect(zh.doc.title).toBe("shop.example · 安全验证");
+    const en = fakeDocument("en", { "data-mg-state": "failed", "data-mg-c": "", "data-mg-ret": RET });
+    await startChallenge(en.doc, SCRIPT_SRC);
+    expect(en.doc.title).toBe("shop.example · Security check");
+  });
+
+  it("runs on a 0.3.0 template, which has no #mg-host, and without a location", async () => {
+    for (const location of [{ hostname: "shop.example" }, undefined]) {
+      const page = fakeDocument("en", { "data-mg-state": "failed", "data-mg-c": "", "data-mg-ret": RET });
+      const get = page.doc.getElementById.bind(page.doc);
+      Object.assign(page.doc, { location, getElementById: (id: string) => (id === "mg-host" ? null : get(id)) });
+      expect(await startChallenge(page.doc, SCRIPT_SRC)).toEqual({ kind: "retry", reason: "no_challenge" });
+    }
   });
 
   it("does nothing on pages without #mg-challenge", () => {

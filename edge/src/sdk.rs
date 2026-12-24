@@ -1700,7 +1700,7 @@ mod tests {
             ),
             (
                 "a duplicate id".into(),
-                t.replace("<noscript>", "<p id=\"mg-stuck\">x</p><noscript>"),
+                t.replace("<noscript><p>", "<p id=\"mg-stuck\">x</p><noscript><p>"),
                 "id \"mg-stuck\" must appear exactly once (found 2)".into(),
             ),
             (
@@ -1726,8 +1726,8 @@ mod tests {
             (
                 "#mg-alt-pow outside #mg-ix".into(),
                 cut(&t, "<button id=\"mg-alt-pow\"", "</button>").replace(
-                    "<noscript>",
-                    "<button id=\"mg-alt-pow\" type=\"button\">x</button><noscript>",
+                    "<noscript><p>",
+                    "<button id=\"mg-alt-pow\" type=\"button\">x</button><noscript><p>",
                 ),
                 "#mg-alt-pow must be inside #mg-ix".into(),
             ),

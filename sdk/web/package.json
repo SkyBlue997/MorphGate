@@ -1,6 +1,6 @@
 {
   "name": "@ermiaodada/morphgate-web-sdk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "First-party browser assets for MorphGate: an owner-operated defensive bot-management platform.",
   "type": "module",
   "license": "Apache-2.0",

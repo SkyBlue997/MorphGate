@@ -47,6 +47,7 @@ body {
   font: 16px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 }
 main {
+  position: relative;
   width: 100%;
   max-width: 30rem;
   padding: 1.5rem 1rem;
@@ -58,9 +59,12 @@ main {
 }
 h1 { margin: 0 0 0.5rem; font-size: 1.3rem; font-weight: 600; }
 p { margin: 0.5rem 0; }
-.lead, .rid { color: var(--muted); }
+.lead, .hint, .rid, .host { color: var(--muted); }
+/* The SDK writes the site's host name here: an in-app browser may not show the address. */
+.host { min-height: 1.55em; margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 600; }
+/* Hidden without leaving the layout, so nothing jumps when the SDK starts. */
 .spin {
-  display: none;
+  visibility: hidden;
   width: 28px;
   height: 28px;
   margin: 0 auto 1rem;
@@ -69,10 +73,14 @@ p { margin: 0.5rem 0; }
   border-radius: 50%;
   animation: mg-spin 0.9s linear infinite;
 }
-[data-mg-phase="start"] .spin, [data-mg-phase="work"] .spin { display: block; }
+[data-mg-phase="start"] .spin, [data-mg-phase="work"] .spin { visibility: visible; }
+/* After a failure the promise to go on by itself is no longer true; say what else to try. */
+.hint, [data-mg-phase="retry"] .spin, [data-mg-phase="retry"] .lead { display: none; }
+[data-mg-phase="retry"] .hint { display: block; margin-top: 0.75rem; }
 @keyframes mg-spin { to { transform: rotate(360deg); } }
 /* Interactive pages: no spinner, no non-interactive lead, an empty initial status. */
 [data-mg-type="interactive"] .spin, [data-mg-type="interactive"] .lead, [data-mg-type="interactive"] .mg-wait { display: none; }
+[data-mg-type="interactive"] .hint { display: none; }
 #mg-ix[hidden], #mg-progress[hidden], #mg-turnstile[hidden], #mg-retry[hidden] { display: none; }
 /* Every control is at least 24 x 24 CSS px; the hold button at least 44 x 44. */
 button, a { min-width: 24px; min-height: 24px; }
@@ -157,10 +165,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline
   font-weight: 600;
 }
 /* Shown after 10 s when no SDK started (a browser below the floor); the SDK hides it at once. */
-#mg-stuck { visibility: hidden; animation: mg-reveal 0s 10s forwards; }
+#mg-stuck { position: absolute; top: 100%; left: 0; right: 0; visibility: hidden; animation: mg-reveal 0s 10s forwards; }
 @keyframes mg-reveal { to { visibility: visible; } }
 [data-mg-phase] #mg-stuck { display: none; }
 .rid { margin-top: 1.5rem; font-size: 0.85rem; }
+.rid + .rid { margin-top: 0; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
@@ -175,14 +184,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 /* Both languages ship in the page; show the one the Edge chose for <html lang>. */
 html[lang|="zh"] [lang="en"], html:not([lang|="zh"]) [lang|="zh"] { display: none; }
 </style>
+<noscript><style nonce="{{nonce}}">.host, .spin, .lead, #mg-status, #mg-stuck { display: none; }</style></noscript>
 </head>
 <body>
 <main id="mg-challenge" data-mg-state="{{state}}" data-mg-c="{{c}}" data-mg-type="{{type}}"
       data-mg-pow-bits="{{pow_bits}}" data-mg-ret="{{ret}}" data-mg-rid="{{request_id}}"
       data-mg-prefix="{{prefix}}" data-mg-ix="{{ix}}">
+  <p class="host" id="mg-host"></p>
   <div class="spin" aria-hidden="true"></div>
   <h1><span lang="zh-CN">安全验证</span><span lang="en">Security check</span></h1>
-  <p class="lead"><span lang="zh-CN">本站正在确认访问来自正常浏览器，通常只需几秒，完成后自动返回。</span><span lang="en">This site is checking that your visit comes from a regular browser. It usually takes a few seconds, then you are returned automatically.</span></p>
+  <p class="lead"><span lang="zh-CN">正在检查浏览器，不需要任何操作。通常几秒后会自动打开要访问的页面。</span><span lang="en">Checking your browser. There is nothing to do: the page you asked for usually opens within a few seconds.</span></p>
   <div id="mg-ix" hidden>
     <p id="mg-purpose"><span lang="zh-CN">为防止自动化滥用，请按住或点击“按住以验证”按钮完成验证。</span><span lang="en">To protect this site from automated abuse, press and hold, or click, the “Press and hold to verify” button.</span></p>
     <div class="mg-row"><button id="mg-hold" type="button" aria-describedby="mg-purpose"><span class="mg-fill" aria-hidden="true"></span><span class="mg-label"><span lang="zh-CN">按住以验证</span><span lang="en">Press and hold to verify</span></span></button></div>
@@ -195,9 +206,11 @@ html[lang|="zh"] [lang="en"], html:not([lang|="zh"]) [lang|="zh"] { display: non
   </div>
   <p id="mg-status" role="status" aria-live="polite"><span class="mg-wait"><span lang="zh-CN">请稍候…</span><span lang="en">Please wait…</span></span></p>
   <a id="mg-retry" href="{{ret}}" hidden><span lang="zh-CN">重试</span><span lang="en">Try again</span></a>
+  <p class="hint"><span lang="zh-CN">如果仍然失败，请换一个浏览器，或关闭 VPN 后再试。</span><span lang="en">If it keeps failing, try another browser, or turn off your VPN and try again.</span></p>
   <p id="mg-stuck"><span lang="zh-CN">页面没有响应？请更新浏览器或换用其他浏览器 · 请求 ID：</span><span lang="en">Page not responding? Please update your browser or use another one · Request ID: </span><code>{{request_id}}</code></p>
-  <noscript><p><span lang="zh-CN">此页面需要启用 JavaScript 完成验证。请求 ID：</span><span lang="en">JavaScript is required to complete this check. Request ID: </span><code>{{request_id}}</code></p></noscript>
-  <p class="rid"><a id="mg-help" href="{{help_href}}"><span lang="zh-CN">排查问题</span><span lang="en">Troubleshoot</span></a> · <span lang="zh-CN">请求 ID：</span><span lang="en">Request ID: </span><code>{{request_id}}</code> · <a id="mg-privacy" href="{{privacy_href}}"><span lang="zh-CN">隐私说明</span><span lang="en">Privacy</span></a></p>
+  <noscript><p><span lang="zh-CN">此页面需要 JavaScript 才能完成验证。请在浏览器设置中开启，再重新打开页面。</span><span lang="en">This check needs JavaScript. Turn it on in your browser settings, then open the page again.</span></p></noscript>
+  <p class="rid"><a id="mg-help" href="{{help_href}}"><span lang="zh-CN">排查问题</span><span lang="en">Troubleshoot</span></a> · <a id="mg-privacy" href="{{privacy_href}}"><span lang="zh-CN">隐私说明</span><span lang="en">Privacy</span></a></p>
+  <p class="rid"><span lang="zh-CN">请求 ID：</span><span lang="en">Request ID: </span><code>{{request_id}}</code></p>
 </main>
 <script data-cfasync="false" src="{{sdk_src}}" nonce="{{nonce}}" data-mg-path-prefix="{{prefix}}"></script>
 </body>

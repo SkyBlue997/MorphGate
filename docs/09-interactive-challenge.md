@@ -116,7 +116,7 @@ any --cf-mitigated: challenge--> top-level reload (upstream challenge, not a fai
 | 失败 | 验证未完成，请重试。 | Verification didn't complete. Please try again. |
 | 临时阻断 | 请稍后再试。 | Please try again later. |
 | 失败附加 | 排查问题 · 请求 ID：{request_id} | Troubleshoot · Request ID: {request_id} |
-| 无 JS | 此页面需要启用 JavaScript 完成验证。请求 ID：{request_id} | JavaScript is required to complete this check. Request ID: {request_id} |
+| 无 JS | 此页面需要 JavaScript 才能完成验证。请在浏览器设置中开启，再重新打开页面。 | This check needs JavaScript. Turn it on in your browser settings, then open the page again. |
 | 隐私链接 | 隐私说明 | Privacy |
 
 **Phase 2**：文案以 [规格 §12.7](impl/phase2-spec.md#127-文案zh-cn--en) 为准。切换入口改为"无法按住？改为按一下"，删除"现在再按一次"；无障碍入口改为"改用自动验证（较慢）"；另有"可以松开了"、"请允许本站使用 Cookie 后重试"、"当前浏览器无法完成验证…"等状态文字。页面语言按 `Accept-Language` 的第一个标签选择，都不匹配时取站点的 `challenge.default_lang`；"排查问题"与"隐私说明"链接指向站点配置的 `help_path` 与 `privacy_path`。
