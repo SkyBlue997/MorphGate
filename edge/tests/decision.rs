@@ -355,6 +355,30 @@ fn never_challenge_route_records_challenges() {
     assert!(r.header("mg-challenge").is_some(), "{}", r.head);
 }
 
+/// I-62: a blocked or rate-limited visitor gets a link to the site's help
+/// page (`challenge.help_path`, from the bundle to the answer).
+#[test]
+fn block_and_rate_limit_pages_link_to_the_help_page() {
+    let mut b = mg_edge_core::testkit::http::test_site_bundle_v2("blog", &common::HOSTS, 1);
+    b.monitor_only = false;
+    b.environments = bundle(false).environments;
+    b.challenge.as_mut().unwrap().help_path = "/help/verification".into();
+    let env = TestEnv::new("dec-help");
+    let _edge = start(&env, &b);
+    let link = "<a href=\"/help/verification\">";
+    let visitor = browser("198.51.100.46");
+
+    let r = get(env.listen, "example.com", "/admin/y", &visitor);
+    assert_eq!(r.status, 403, "{}", r.head);
+    assert!(r.body.contains(link), "{}", r.body);
+
+    let r = get(env.listen, "example.com", "/api/1", &visitor);
+    assert_eq!(r.status, 200, "{}", r.head);
+    let r = get(env.listen, "example.com", "/api/2", &visitor);
+    assert_eq!(r.status, 429, "{}", r.head);
+    assert!(r.body.contains(link), "{}", r.body);
+}
+
 /// Enforce: BLOCK and RATE_LIMIT answers (§9.9), JSON or HTML by request
 /// kind, never reaching the origin.
 #[test]

@@ -314,7 +314,7 @@ pub fn too_early_json() -> EdgeResponse {
 /// 429 JSON `mg_rate_limited` with `Retry-After` (§11.2), for the endpoints
 /// whose every answer is JSON (`/__mg/c/renew`).
 pub fn rate_limited_json(request_id: &str, retry_after_s: u32) -> EdgeResponse {
-    EdgeResponse::rate_limited(request_id, retry_after_s, false)
+    EdgeResponse::rate_limited(request_id, retry_after_s, false, "")
 }
 
 #[cfg(test)]

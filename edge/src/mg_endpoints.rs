@@ -1447,7 +1447,13 @@ impl<'s> Flow<'_, 's> {
             Stop::TooEarly => pages::too_early_json(),
             Stop::Limited { retry_after_s, .. } => {
                 let ret = self.failed_page_ret();
-                EdgeResponse::rate_limited_at(s.request_id, retry_after_s, navigation, &ret)
+                EdgeResponse::rate_limited_at(
+                    s.request_id,
+                    retry_after_s,
+                    navigation,
+                    &ret,
+                    &s.bundle.help_path,
+                )
             }
             Stop::Failed { code, reissue } => {
                 if let Some(outcome) = self.outcome {
@@ -1483,6 +1489,7 @@ impl<'s> Flow<'_, 's> {
                                 retry_after_s,
                                 navigation,
                                 &ret,
+                                &s.bundle.help_path,
                             );
                             r.close = !self.body_done;
                             return r;

@@ -61,7 +61,8 @@
 | I-58 | 2026-10-13，WP-L2（PR #39）：Lab 的近线配置把 `scanner` verdict 的风险设为 100（可配置的上限）：缺省的 80 让扫描客户端的得分只从 45 升到 55，仍被标记后转发，看不到挑战；风险 100 时结果是挑战而不是阻断，也证明最强的近线证据同样不会直接阻断。Lab 中 `mg-nearline` 用消费组 `lab-<run id>`（不是 `nl`），每次运行在共享的 Valkey 上从零开始，该组会留在 Valkey 中。"Provider 不在集合中"的 Lab 用例只能重放录制的 C，在打开 C 时就失败；`ic.provider_not_offered` 本身由 `edge/src/mg_endpoints` 的单元测试覆盖 | §13.5、§17 WP-L2 |
 | I-59 | 2026-10-13，集成者（PR #42）：`schema_version = 1` 的配置包同样标记内置的扫描诱饵（§3.2 的有效值 `scanner_baits_builtin = true`、没有额外 glob）。此前 Edge 只在 schema 2 下标记，§19 第 1b 步到第 3c 步之间近线的诱饵检测因此不起作用 | §3.2、§13.1 |
 | I-60 | 2026-12-24，真实站点反馈，修改 Phase 1 规格 §14.3 与 §17：`mg_cf_foreign_worker_total` 不再要求为 0。它数的是别人的 Cloudflare Worker 来访、已被 403 拒绝的请求（D-23），在决策之前就应答，与所有者的配置无关；是否有人这样访问，所有者控制不了。真实站点上 30 天有 14 次，每次都会让 `mgctl cf audit` 第 18 项在接下来的 24 小时里失败，"全绿"因此取决于运气。现在第 18 项与 `scripts/mg-daily-check.sh` 只报告增量，不影响结果；查询失败或样本非有限值仍使第 18 项失败。Edge 的行为与指标不变 | Phase 1 规格 §14.3、§17；§19 第 8 步 |
-| I-61 | 2026-12-24，切到 enforce 之前的页面检查，修改 §12.3、§12.7 与 Phase 1 规格 §9.9、§11.3：(a) 模板 v2（SDK 0.3.1）：非交互式页面的说明改为"正在检查浏览器，不需要任何操作……"，提交时的状态文字改为"正在打开页面…"（原文"验证完成，正在返回…"在服务端应答之前就宣布完成）；失败时（`data-mg-phase="retry"`）隐藏说明，显示"如果仍然失败……"；`#mg-stuck` 与旋转图标不再引起布局跳动；没有 JavaScript 时，`<head>` 中的 `<noscript>` 样式隐藏等待文字；SDK 把当前域名写进 `#mg-host` 与 `<title>`。`#mg-host` 是可选元素，校验规则不变，所以 0.3.0 的模板照常加载。(b) Edge 的 403 阻断页与 429 限速页使用与挑战页一致的样式（含深色模式），中英文分段；`HTML_CSP` 以 SHA-256 只放行这一段样式。429 页带"重新打开页面"链接：平时指向当前地址，在 `/__mg/c` 的应答中指向提交的 `ret`（校验不通过时为 `fallback_ret`），刷新不会重复提交表单。阻断页暂无站点联系方式（03 §5 的申诉入口），需要新的配置项，以后再加 | §12.3、§12.7；Phase 1 规格 §9.9、§11.3 |
+| I-61 | 2026-12-24，切到 enforce 之前的页面检查，修改 §12.3、§12.7 与 Phase 1 规格 §9.9、§11.3：(a) 模板 v2（SDK 0.3.1）：非交互式页面的说明改为"正在检查浏览器，不需要任何操作……"，提交时的状态文字改为"正在打开页面…"（原文"验证完成，正在返回…"在服务端应答之前就宣布完成）；失败时（`data-mg-phase="retry"`）隐藏说明，显示"如果仍然失败……"；`#mg-stuck` 与旋转图标不再引起布局跳动；没有 JavaScript 时，`<head>` 中的 `<noscript>` 样式隐藏等待文字；SDK 把当前域名写进 `#mg-host` 与 `<title>`。`#mg-host` 是可选元素，校验规则不变，所以 0.3.0 的模板照常加载。(b) Edge 的 403 阻断页与 429 限速页使用与挑战页一致的样式（含深色模式），中英文分段；`HTML_CSP` 以 SHA-256 只放行这一段样式。429 页带"重新打开页面"链接：平时指向当前地址，在 `/__mg/c` 的应答中指向提交的 `ret`（校验不通过时为 `fallback_ret`），刷新不会重复提交表单。阻断页的申诉入口（03 §5）见 I-62 | §12.3、§12.7；Phase 1 规格 §9.9、§11.3 |
+| I-62 | 2026-12-24，真实站点反馈，补上 I-61 留下的缺口：403 阻断页与 429 限速页（以及 `proof: required` 的表单拒绝页）链接到站点的 `challenge.help_path`，作为 03 §5 要求的申诉入口，不需要新的配置项。`help_path` 为缺省的 `/` 时没有链接：首页不是帮助页。被拦的访客要打得开它，所以它应是公开、不要求凭证、设了 `never_challenge` 的路由，并写明联系方式；BLOCK 与限速对它照常生效 | §10.2、§12.3；Phase 1 规格 §9.9 |
 
 ## 0. 范围、决定与待落地文件
 
@@ -1419,7 +1420,7 @@ clearance:
 
 challenge:
   default_lang: zh-CN                # zh-CN | en: page language when Accept-Language has neither
-  help_path: /help/verification      # site-relative, validated like ret; default "/"
+  help_path: /help/verification      # site-relative, validated like ret; default "/"; also linked from the 403 / 429 pages (I-62)
   privacy_path: /privacy             # site-relative, validated like ret; default "/"
   interactive:
     enabled: false

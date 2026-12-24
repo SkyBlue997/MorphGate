@@ -484,7 +484,7 @@ async fn run(
         }
         Err(RefreshDenied::Blocked) => {
             return Err(Stop {
-                response: EdgeResponse::blocked(r.request_id, false),
+                response: EdgeResponse::blocked(r.request_id, false, ""),
                 result: "blocked",
                 reason: Some("blocked".into()),
             });

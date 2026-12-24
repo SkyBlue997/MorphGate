@@ -886,9 +886,11 @@ impl EdgeProxy {
                         ctx.challenge = how;
                         Some(resp)
                     }
-                    e => EdgeResponse::for_enforcement(e, &ctx.request_id, || {
-                        is_navigation(&crate::context::req_headers(&raw, &removed))
-                    }),
+                    e => {
+                        EdgeResponse::for_enforcement(e, &ctx.request_id, &bundle.help_path, || {
+                            is_navigation(&crate::context::req_headers(&raw, &removed))
+                        })
+                    }
                 };
                 // §15.3: the decision event names the first provider of an
                 // interactive C.
@@ -1134,7 +1136,10 @@ impl EdgeProxy {
         let headers = crate::context::req_headers(c.raw, c.removed);
         let request_id = &c.ctx.request_id;
         if is_navigation(&headers) {
-            return (EdgeResponse::proof_required_page(request_id), None);
+            return (
+                EdgeResponse::proof_required_page(request_id, &c.bundle.help_path),
+                None,
+            );
         }
         let now_ms = unix_now_ms();
         let rec = c.rec;
