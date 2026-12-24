@@ -1446,7 +1446,8 @@ impl<'s> Flow<'_, 's> {
             Stop::Unavailable => return EdgeResponse::internal_unavailable(),
             Stop::TooEarly => pages::too_early_json(),
             Stop::Limited { retry_after_s, .. } => {
-                EdgeResponse::rate_limited(s.request_id, retry_after_s, navigation)
+                let ret = self.failed_page_ret();
+                EdgeResponse::rate_limited_at(s.request_id, retry_after_s, navigation, &ret)
             }
             Stop::Failed { code, reissue } => {
                 if let Some(outcome) = self.outcome {
@@ -1476,8 +1477,13 @@ impl<'s> Flow<'_, 's> {
                     match self.reissue() {
                         Ok(new) => Some(new),
                         Err(Stop::Limited { retry_after_s, .. }) => {
-                            let mut r =
-                                EdgeResponse::rate_limited(s.request_id, retry_after_s, navigation);
+                            let ret = self.failed_page_ret();
+                            let mut r = EdgeResponse::rate_limited_at(
+                                s.request_id,
+                                retry_after_s,
+                                navigation,
+                                &ret,
+                            );
                             r.close = !self.body_done;
                             return r;
                         }

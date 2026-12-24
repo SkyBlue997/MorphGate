@@ -317,7 +317,8 @@ fn challenge_page_to_clearance() {
         "{}",
         r.body
     );
-    // The CSP nonce is the one on the page's script and style.
+    // The CSP nonce is the one on the page's script and its two styles (one
+    // for browsers without JavaScript).
     let csp = r.header("content-security-policy").unwrap();
     let nonce = attr(&r.body, "nonce");
     assert_eq!(
@@ -329,7 +330,7 @@ fn challenge_page_to_clearance() {
         )
     );
     assert_eq!(nonce.len(), 24);
-    assert_eq!(r.body.matches(&format!("nonce=\"{nonce}\"")).count(), 2);
+    assert_eq!(r.body.matches(&format!("nonce=\"{nonce}\"")).count(), 3);
     assert!(r.body.contains("<html lang=\"zh-CN\">"));
     assert!(r.body.contains("data-mg-state=\"challenge\""));
     assert!(r.body.contains("data-mg-prefix=\"/__mg/\""));

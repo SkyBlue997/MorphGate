@@ -17,11 +17,12 @@
 //! navigation requests ([`is_navigation`]), JSON otherwise, both with the
 //! request id and nothing else about the decision. HTML answers also carry
 //! `X-Robots-Tag: noindex`, `Referrer-Policy: same-origin`,
-//! `X-Frame-Options: DENY` and a CSP: [`HTML_CSP`], which allows nothing
-//! (the pages have no scripts, styles or subresources), or the challenge
+//! `X-Frame-Options: DENY` and a CSP: [`HTML_CSP`], which allows only
+//! their own inline style (no scripts or subresources), or the challenge
 //! page's nonce policy (WP-E1c, [`crate::pages`]).
 
 use crate::decide::{CLIENT_IP_UNKNOWN_RETRY_S, Enforcement};
+use crate::sdk::escape_html_into;
 use bytes::Bytes;
 use mg_edge_core::request::Reject;
 use pingora::http::ResponseHeader;
@@ -31,9 +32,25 @@ use pingora::proxy::Session;
 pub const NO_STORE: &str = "no-store, private";
 /// Cache policy of the SDK files (`/__mg/s/*`, content-hashed names, §10.4).
 pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
-/// CSP of the Edge's static HTML answers.
-pub const HTML_CSP: &str =
-    "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/// CSP of the Edge's static HTML answers: nothing but [`PAGE_STYLE`], by hash.
+pub const HTML_CSP: &str = "default-src 'none'; \
+     style-src 'sha256-WxDeFIp1t5Ol8eZyec+rR35QwEEtvnlAyq4R5lJ04VQ='; \
+     base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/// The style of the static pages: the challenge page's card, light and dark
+/// (I-61). A change needs the new hash in [`HTML_CSP`]; a test compares them.
+const PAGE_STYLE: &str = r#":root{color-scheme:light dark;--bg:#f5f6f8;--fg:#1c2230;--muted:#3d4554;--card:#fff;--line:#8a93a3;--accent:#1a4ba8;--on-accent:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#13161b;--fg:#e6e9ef;--muted:#b9c2d0;--card:#1b1f26;--line:#6b7587;--accent:#9cc0ff;--on-accent:#0d1117}}
+*{box-sizing:border-box}
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+main{width:100%;max-width:30rem;padding:1.5rem 1rem;background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:center;overflow-wrap:anywhere}
+h1{margin:0 0 .5rem;font-size:1.3rem;font-weight:600}
+h2{margin:1.5rem 0 .25rem;font-size:1rem;font-weight:600}
+p{margin:.5rem 0}
+.go{display:inline-block;margin-top:.25rem;padding:.55rem 1.4rem;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+.go:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.rid{margin-top:1.5rem;color:var(--muted);font-size:.85rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+"#;
 
 pub(crate) const TEXT: &str = "text/plain; charset=utf-8";
 pub(crate) const HTML: &str = "text/html; charset=utf-8";
@@ -60,6 +77,27 @@ pub(crate) fn safe_id(request_id: &str) -> &str {
     } else {
         "-"
     }
+}
+
+/// A static page (I-61): Chinese first, English below it, the request id last;
+/// with `reopen`, a link to that path.
+fn notice(title: (&str, &str), zh: &str, en: &str, reopen: Option<&str>, id: &str) -> String {
+    let mut link = String::new();
+    if let Some(path) = reopen {
+        link.push_str("<p><a class=\"go\" href=\"");
+        escape_html_into(path, &mut link);
+        link.push_str("\">重新打开页面 · Open the page again</a></p>");
+    }
+    format!(
+        "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <title>{} · {}</title><style>{PAGE_STYLE}</style></head><body><main>\
+         <h1>{}</h1><p>{zh}</p>{link}\
+         <div lang=\"en\"><h2>{}</h2><p>{en}</p></div>\
+         <p class=\"rid\">请求 ID · Request ID<br><code>{id}</code></p>\
+         </main></body></html>\n",
+        title.0, title.1, title.0, title.1
+    )
 }
 
 /// A response produced by the Edge. Its `Debug` shows the status, the
@@ -143,13 +181,13 @@ impl EdgeResponse {
         Self::page(
             403,
             navigation,
-            format!(
-                "<!doctype html>\n<html lang=\"zh\"><head><meta charset=\"utf-8\">\
-                 <meta name=\"viewport\" content=\"width=device-width\">\
-                 <title>访问被拒绝 / Access denied</title></head><body>\
-                 <h1>访问被拒绝 / Access denied</h1>\
-                 <p>如有疑问请联系站点所有者。If you think this is a mistake, please contact the site owner.</p>\
-                 <p>Request ID: <code>{id}</code></p></body></html>\n"
+            notice(
+                ("访问被拒绝", "Access denied"),
+                "这次访问没有通过本站的安全检查。如果这是误判，请把下面的请求 ID 告诉网站管理员。",
+                "This visit did not pass the site's security check. If this is a mistake, \
+                 please send the request ID below to the site's administrator.",
+                None,
+                id,
             ),
             format!("{{\"v\":2,\"error\":\"mg_blocked\",\"request_id\":\"{id}\"}}"),
             "mg_blocked",
@@ -163,21 +201,45 @@ impl EdgeResponse {
         Self::blocked(request_id, true)
     }
 
-    /// RATE_LIMIT (§9.9, §10.3): 429 + `Retry-After`, a short page ("请求过
-    /// 多") with the request id, or `{"error":"mg_rate_limited",
+    /// RATE_LIMIT (§9.9, §10.3): 429 + `Retry-After`, a short page ("访问过
+    /// 于频繁") with the request id, or `{"error":"mg_rate_limited",
     /// "retry_after":N,"request_id":"…"}`.
     pub fn rate_limited(request_id: &str, retry_after_s: u32, navigation: bool) -> Self {
+        Self::rate_limited_at(request_id, retry_after_s, navigation, "")
+    }
+
+    /// [`Self::rate_limited`] whose page links to `reopen`, a valid `ret`
+    /// (§6.4), or to its own URL when empty. The answer to a form POST needs
+    /// a `reopen`: its own URL is `/__mg/c`.
+    pub fn rate_limited_at(
+        request_id: &str,
+        retry_after_s: u32,
+        navigation: bool,
+        reopen: &str,
+    ) -> Self {
         let id = safe_id(request_id);
+        // Nobody counts 3600 seconds.
+        let (zh, en) = if retry_after_s < 120 {
+            (
+                format!("请 {retry_after_s} 秒后再试。"),
+                format!("Please try again in {retry_after_s} seconds."),
+            )
+        } else {
+            let minutes = retry_after_s.div_ceil(60);
+            (
+                format!("请 {minutes} 分钟后再试。"),
+                format!("Please try again in {minutes} minutes."),
+            )
+        };
         Self::page(
             429,
             navigation,
-            format!(
-                "<!doctype html>\n<html lang=\"zh\"><head><meta charset=\"utf-8\">\
-                 <meta name=\"viewport\" content=\"width=device-width\">\
-                 <title>请求过多 / Too many requests</title></head><body>\
-                 <h1>请求过多 / Too many requests</h1>\
-                 <p>请 {retry_after_s} 秒后再试。Please try again in {retry_after_s} seconds.</p>\
-                 <p>Request ID: <code>{id}</code></p></body></html>\n"
+            notice(
+                ("访问过于频繁", "Too many requests"),
+                &zh,
+                &en,
+                Some(reopen),
+                id,
             ),
             format!(
                 "{{\"v\":2,\"error\":\"mg_rate_limited\",\"retry_after\":{retry_after_s},\"request_id\":\"{id}\"}}"
@@ -348,6 +410,9 @@ impl EdgeResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use sha2::{Digest as _, Sha256};
 
     #[test]
     fn edge_responses_are_never_cacheable() {
@@ -485,7 +550,9 @@ mod tests {
                 .contains_key("mg-error")
         );
         let page = EdgeResponse::rate_limited(ID, 30, true);
-        assert!(page.body_text().contains("请求过多") && page.body_text().contains(ID));
+        assert!(page.body_text().contains("访问过于频繁") && page.body_text().contains(ID));
+        assert!(page.body_text().contains("请 30 秒后再试。"));
+        assert!(page.body_text().contains("<a class=\"go\" href=\"\">"));
         let h = page.header().unwrap();
         assert_eq!(h.headers["x-robots-tag"], "noindex");
         assert_eq!(h.headers["x-frame-options"], "DENY");
@@ -493,12 +560,47 @@ mod tests {
         assert_eq!(h.headers["content-security-policy"], HTML_CSP);
         let page = EdgeResponse::blocked(ID, true);
         assert!(
-            page.body_text().contains("如有疑问请联系站点所有者") && page.body_text().contains(ID)
+            page.body_text()
+                .contains("请把下面的请求 ID 告诉网站管理员")
         );
+        assert!(page.body_text().contains(ID) && !page.body_text().contains("<a "));
         assert!(!page.body_text().contains("<script"));
         // Anything that is not an Edge request id never reaches a body.
         let odd = EdgeResponse::blocked("<script>", true);
         assert!(!odd.body_text().contains("<script>"));
+    }
+
+    /// The policy allows the pages' own style block and no other (I-61).
+    #[test]
+    fn page_style_matches_the_csp_hash() {
+        let hash = STANDARD.encode(Sha256::digest(PAGE_STYLE.as_bytes()));
+        assert!(
+            HTML_CSP.contains(&format!("style-src 'sha256-{hash}';")),
+            "HTML_CSP needs style-src 'sha256-{hash}'"
+        );
+        for page in [
+            EdgeResponse::blocked(ID, true),
+            EdgeResponse::rate_limited(ID, 7, true),
+        ] {
+            assert_eq!(page.body_text().matches("<style").count(), 1);
+            assert!(
+                page.body_text()
+                    .contains(&format!("<style>{PAGE_STYLE}</style>"))
+            );
+            assert!(!page.body_text().contains("style=\""));
+        }
+    }
+
+    #[test]
+    fn rate_limit_page_wording_and_link() {
+        let page = |s| EdgeResponse::rate_limited(ID, s, true);
+        assert!(page(119).body_text().contains("请 119 秒后再试。"));
+        assert!(page(121).body_text().contains("请 3 分钟后再试。"));
+        assert!(page(3600).body_text().contains("in 60 minutes."));
+        // The header stays exact.
+        assert_eq!(page(121).header().unwrap().headers["retry-after"], "121");
+        let at = EdgeResponse::rate_limited_at(ID, 7, true, "/a?b=\"1\"&c");
+        assert!(at.body_text().contains("href=\"/a?b=&quot;1&quot;&amp;c\""));
     }
 
     #[test]

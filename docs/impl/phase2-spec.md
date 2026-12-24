@@ -61,6 +61,7 @@
 | I-58 | 2026-10-13，WP-L2（PR #39）：Lab 的近线配置把 `scanner` verdict 的风险设为 100（可配置的上限）：缺省的 80 让扫描客户端的得分只从 45 升到 55，仍被标记后转发，看不到挑战；风险 100 时结果是挑战而不是阻断，也证明最强的近线证据同样不会直接阻断。Lab 中 `mg-nearline` 用消费组 `lab-<run id>`（不是 `nl`），每次运行在共享的 Valkey 上从零开始，该组会留在 Valkey 中。"Provider 不在集合中"的 Lab 用例只能重放录制的 C，在打开 C 时就失败；`ic.provider_not_offered` 本身由 `edge/src/mg_endpoints` 的单元测试覆盖 | §13.5、§17 WP-L2 |
 | I-59 | 2026-10-13，集成者（PR #42）：`schema_version = 1` 的配置包同样标记内置的扫描诱饵（§3.2 的有效值 `scanner_baits_builtin = true`、没有额外 glob）。此前 Edge 只在 schema 2 下标记，§19 第 1b 步到第 3c 步之间近线的诱饵检测因此不起作用 | §3.2、§13.1 |
 | I-60 | 2026-12-24，真实站点反馈，修改 Phase 1 规格 §14.3 与 §17：`mg_cf_foreign_worker_total` 不再要求为 0。它数的是别人的 Cloudflare Worker 来访、已被 403 拒绝的请求（D-23），在决策之前就应答，与所有者的配置无关；是否有人这样访问，所有者控制不了。真实站点上 30 天有 14 次，每次都会让 `mgctl cf audit` 第 18 项在接下来的 24 小时里失败，"全绿"因此取决于运气。现在第 18 项与 `scripts/mg-daily-check.sh` 只报告增量，不影响结果；查询失败或样本非有限值仍使第 18 项失败。Edge 的行为与指标不变 | Phase 1 规格 §14.3、§17；§19 第 8 步 |
+| I-61 | 2026-12-24，切到 enforce 之前的页面检查，修改 §12.3、§12.7 与 Phase 1 规格 §9.9、§11.3：(a) 模板 v2（SDK 0.3.1）：非交互式页面的说明改为"正在检查浏览器，不需要任何操作……"，提交时的状态文字改为"正在打开页面…"（原文"验证完成，正在返回…"在服务端应答之前就宣布完成）；失败时（`data-mg-phase="retry"`）隐藏说明，显示"如果仍然失败……"；`#mg-stuck` 与旋转图标不再引起布局跳动；没有 JavaScript 时，`<head>` 中的 `<noscript>` 样式隐藏等待文字；SDK 把当前域名写进 `#mg-host` 与 `<title>`。`#mg-host` 是可选元素，校验规则不变，所以 0.3.0 的模板照常加载。(b) Edge 的 403 阻断页与 429 限速页使用与挑战页一致的样式（含深色模式），中英文分段；`HTML_CSP` 以 SHA-256 只放行这一段样式。429 页带"重新打开页面"链接：平时指向当前地址，在 `/__mg/c` 的应答中指向提交的 `ret`（校验不通过时为 `fallback_ret`），刷新不会重复提交表单。阻断页暂无站点联系方式（03 §5 的申诉入口），需要新的配置项，以后再加 | §12.3、§12.7；Phase 1 规格 §9.9、§11.3 |
 
 ## 0. 范围、决定与待落地文件
 
@@ -1591,6 +1592,7 @@ environments:
     - `<div id="mg-turnstile" hidden>`。
   - `<a id="mg-help" href="{{help_href}}">` 与 `<a id="mg-privacy" href="{{privacy_href}}">`。
   - `<p id="mg-stuck">`：纯 CSS 的兜底提示。它在 10 s 后由 `animation: mg-reveal 0s 10s forwards` 显示；SDK 启动时给 `#mg-challenge` 设 `data-mg-phase`，同时把它隐藏。这一动画只是延时显示，没有运动，在 reduced motion 下同样适用。
+  - 可选的 `<p id="mg-host">`（I-61）：SDK 启动时填入当前域名，并写进 `<title>`。它不在校验规则中，没有它的模板照常有效。
   - Phase 1 的 `<p id="mg-status" role="status" aria-live="polite">` 保持在初始标记中：live region 必须先存在，内容才能被播报。交互式页面上，SDK 显示控件时清空它（清空不会被播报）。
 - **样式**（只用带 nonce 的 `<style>`）：
   - 所有可操作元素不小于 24 × 24 CSS px，`#mg-hold` 不小于 44 × 44 CSS px；都有可见的 `:focus-visible` 焦点环；
@@ -1716,7 +1718,9 @@ SUBMITTING ──403 without C / 429 / no answer in 15 s / network error──> 
 | 浏览器不支持 | 当前浏览器无法完成验证，请更新或换用其他浏览器 | This browser can't complete the check. Please update it or use another browser. |
 | 页面无响应（`#mg-stuck`） | 页面没有响应？请更新浏览器或换用其他浏览器 · 请求 ID：{request_id} | Page not responding? Please update your browser or use another one · Request ID: {request_id} |
 | 失败附加 | 排查问题 · 请求 ID：{request_id} | Troubleshoot · Request ID: {request_id} |
-| 无 JS | 此页面需要启用 JavaScript 完成验证。请求 ID：{request_id} | JavaScript is required to complete this check. Request ID: {request_id} |
+| 非交互式页面的说明（I-61） | 正在检查浏览器，不需要任何操作。通常几秒后会自动打开要访问的页面。 | Checking your browser. There is nothing to do: the page you asked for usually opens within a few seconds. |
+| 非交互式页面失败后的提示（I-61） | 如果仍然失败，请换一个浏览器，或关闭 VPN 后再试。 | If it keeps failing, try another browser, or turn off your VPN and try again. |
+| 无 JS | 此页面需要 JavaScript 才能完成验证。请在浏览器设置中开启，再重新打开页面。 | This check needs JavaScript. Turn it on in your browser settings, then open the page again. |
 | 隐私链接 | 隐私说明 | Privacy |
 
 交互式页面上，`#mg-status` 的初始文字为空（Phase 1 的"请稍候…"只用于非交互式页面）。
