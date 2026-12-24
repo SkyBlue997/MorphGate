@@ -322,7 +322,6 @@ Draft
 | 站点不可用或未生效 | `mg_site_state{state!="active"} == 1` 持续 5 分钟（bootstrap、`lkg_invalid`，[01 §8](01-architecture.md#8-部署与高可用)） | 紧急 |
 | 配置过期 | `mg_config_age_seconds` 超过 10 分钟，或拉取连续失败（Phase 1 规则：`mg_config_age_seconds > 120`） | 高 |
 | 配置未生效或被扣留 | `mg_bundle_published_version != on(site) max by (site)(mg_config_version)` 持续 10 分钟：静态服务器陈旧或链路上的中间人一直返回旧配置包时，`mg_config_age_seconds` 不会报警 | 高 |
-| 外部 Worker | `increase(mg_cf_foreign_worker_total[1h]) > 0` | 中 |
 | rDNS 任务被放弃 | `increase(mg_rdns_lookups_total{result="dropped"}[10m]) > 0` | 中 |
 | 策略步数断言 | `increase(mg_policy_step_limit_total[1h]) > 0`（正确实现中不可达） | 高 |
 | 上游认证失败激增 | `mg_upstream_auth_failures_total` 5 分钟增量超过基线 | 高 |

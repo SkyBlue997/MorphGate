@@ -60,6 +60,7 @@
 | I-57 | 2026-10-13，WP-E2c（PR #36、#37）：mg-challenge 另有 `turnstile_cdata_for`（seal 根只在该 crate 内）。续期与提交时，`redact_path` 取 C 的 `route_class` 所指路由，提交时再加上以 GET 请求 `ret` 命中的路由；配置包中已不存在的路由从不提供 Turnstile。JSON 应答与续期中的 `ix.turnstile.lang` 按页面语言规则。没有到达后台服务 `mg-outbound` 的校验（队列满，或截止时间加 1 s 内没有结果）为 `Unavailable`，不计入熔断与 `mg_provider_verify_total`；`mg-outbound` 只在有站点配置了 Turnstile secret 时启动。另加告警 `MgTurnstileDisabled`：禁用后不再提供 Turnstile，比例告警会沉默 | §5.4、§6.10、§7.2、§7.4、§7.5、§8.4、§19 第 8 步 |
 | I-58 | 2026-10-13，WP-L2（PR #39）：Lab 的近线配置把 `scanner` verdict 的风险设为 100（可配置的上限）：缺省的 80 让扫描客户端的得分只从 45 升到 55，仍被标记后转发，看不到挑战；风险 100 时结果是挑战而不是阻断，也证明最强的近线证据同样不会直接阻断。Lab 中 `mg-nearline` 用消费组 `lab-<run id>`（不是 `nl`），每次运行在共享的 Valkey 上从零开始，该组会留在 Valkey 中。"Provider 不在集合中"的 Lab 用例只能重放录制的 C，在打开 C 时就失败；`ic.provider_not_offered` 本身由 `edge/src/mg_endpoints` 的单元测试覆盖 | §13.5、§17 WP-L2 |
 | I-59 | 2026-10-13，集成者（PR #42）：`schema_version = 1` 的配置包同样标记内置的扫描诱饵（§3.2 的有效值 `scanner_baits_builtin = true`、没有额外 glob）。此前 Edge 只在 schema 2 下标记，§19 第 1b 步到第 3c 步之间近线的诱饵检测因此不起作用 | §3.2、§13.1 |
+| I-60 | 2026-12-24，真实站点反馈，修改 Phase 1 规格 §14.3 与 §17：`mg_cf_foreign_worker_total` 不再要求为 0。它数的是别人的 Cloudflare Worker 来访、已被 403 拒绝的请求（D-23），在决策之前就应答，与所有者的配置无关；是否有人这样访问，所有者控制不了。真实站点上 30 天有 14 次，每次都会让 `mgctl cf audit` 第 18 项在接下来的 24 小时里失败，"全绿"因此取决于运气。现在第 18 项与 `scripts/mg-daily-check.sh` 只报告增量，不影响结果；查询失败或样本非有限值仍使第 18 项失败。Edge 的行为与指标不变 | Phase 1 规格 §14.3、§17；§19 第 8 步 |
 
 ## 0. 范围、决定与待落地文件
 

@@ -1100,7 +1100,6 @@ func checkRuntimeMetrics(a *auditor, def CheckDef) Result {
 	errQueries := []struct{ name, q string }{
 		{"mg_cf_connecting_ip_missing_total", fmt.Sprintf(`sum(increase(mg_cf_connecting_ip_missing_total{site=%q}[24h]))`, site)},
 		{`mg_upstream_auth_failures_total{reason="bad_secret_header"}`, `sum(increase(mg_upstream_auth_failures_total{reason="bad_secret_header"}[24h]))`},
-		{"mg_cf_foreign_worker_total", fmt.Sprintf(`sum(increase(mg_cf_foreign_worker_total{site=%q}[24h]))`, site)},
 	}
 	var bad, detail []string
 	for _, eq := range errQueries {
@@ -1113,6 +1112,14 @@ func checkRuntimeMetrics(a *auditor, def CheckDef) Result {
 			bad = append(bad, eq.name)
 		}
 	}
+	// Reported but never a failure (I-60): the Edge already answered these
+	// requests with 403, and the owner cannot stop other people's Workers from
+	// calling the site.
+	foreign, err := a.vmScalar(fmt.Sprintf(`sum(increase(mg_cf_foreign_worker_total{site=%q}[24h]))`, site))
+	if err != nil {
+		return res(StatusFail, "VictoriaMetrics query failed: %v", err)
+	}
+	detail = append(detail, fmt.Sprintf("mg_cf_foreign_worker_total +%s (refused with 403)", formatNum(foreign)))
 	// hdr-names is excluded: any client can make it missing by sending one
 	// header name longer than 64 bytes (§9.3), so its rate says nothing about
 	// the zone's Transform Rules.

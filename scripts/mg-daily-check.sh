@@ -24,9 +24,9 @@
 #   - with --valkey-cli: used_memory / maxmemory > 0.8 (`INFO memory`);
 #   - with --vl-url: ic.too_fast, ic.hold_short, ic.no_trusted_input above 5 %
 #     of the interactive kind=feedback events of the last 24 h;
-#   - cf audit check 18: no CF-Connecting-IP misses, bad upstream keys or
-#     foreign Workers, and the worst Cloudflare signal (hdr-names excluded)
-#     missing on less than 1 % of mg_requests_total.
+#   - cf audit check 18: no CF-Connecting-IP misses or bad upstream keys, and
+#     the worst Cloudflare signal (hdr-names excluded) missing on less than
+#     1 % of mg_requests_total. Refused foreign Workers are only reported.
 #
 # Counters restart at 0 whenever mg-edge restarts or reloads (a new
 # MainPID): such a run only reports the change and starts over.
@@ -222,11 +222,13 @@ fi
 
 # cf audit check 18 (docs/01 §8): the counters that must stay 0, and the
 # worst missing Cloudflare signal (hdr-names excluded) per request.
-for series in '^mg_cf_connecting_ip_missing_total[{]' '^mg_upstream_auth_failures_total[{].*reason="bad_secret_header"' '^mg_cf_foreign_worker_total[{]'; do
+for series in '^mg_cf_connecting_ip_missing_total[{]' '^mg_upstream_auth_failures_total[{].*reason="bad_secret_header"'; do
   d="$(delta "$series")"
   name="${series#^}"; name="${name%%[[]*}"
   if (( d > 0 )); then alert "cf audit 18: $name +$d"; else ok "cf audit 18: $name +0"; fi
 done
+# Other people's Workers, already refused with 403: not an alert (I-60).
+echo "INFO cf audit 18: mg_cf_foreign_worker_total +$(delta '^mg_cf_foreign_worker_total[{]') (refused with 403)"
 requests="$(delta '^mg_requests_total[{]')"
 worst="$(awk '
   NR == FNR { prev[$1] = $2; next }

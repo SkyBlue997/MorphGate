@@ -309,7 +309,7 @@
 - `mode = "local"` 继续支持，按以下方式降级：没有近线与 verdict；`jti` 与 token 重放用进程内集合（不逐出，溢出即"不可用"）；本进程启动前签发的交互式 C 按"重放存储不可用"处理（续期 429，提交按 I-30），所以每次 reload 后进行中的交互式挑战在 10 分钟内无法续期，`--check-config` 为此给出警告。
 
 1. 记下 `systemctl show -p MainPID mg-edge` 与 `curl -s http://127.0.0.1:9901/metrics`（端口按 `edge.toml`）的输出，24 小时后再记一次。两次 `MainPID` 必须相同：重启或 `reload` 会让计数器归零，此时重新开始计时。
-2. 两次之间的增量里，`mg_cf_connecting_ip_missing_total{site=…}`、`mg_upstream_auth_failures_total{reason="bad_secret_header"}`、`mg_cf_foreign_worker_total{site=…}` 都必须为 0，否则判为失败（与第 18 项相同）。
+2. 两次之间的增量里，`mg_cf_connecting_ip_missing_total{site=…}` 与 `mg_upstream_auth_failures_total{reason="bad_secret_header"}` 都必须为 0，否则判为失败（与第 18 项相同）；`mg_cf_foreign_worker_total{site=…}` 只作参考（I-60）。
 3. `mg_upstream_signal_missing_total{profile="cloudflare"}` 按 `signal` 取增量（`hdr-names` 除外），最大值除以 `mg_requests_total` 的增量之和，应小于 1%；`mg_requests_total` 增量为 0 说明这 24 小时没有流量或拿错了 Edge，不能作为证据。
 4. 两份快照与结论随 `cf audit --json` 的输出一起留档，作为第 18 项的证据。
 
