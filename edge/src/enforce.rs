@@ -34,7 +34,7 @@ pub const NO_STORE: &str = "no-store, private";
 pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 /// CSP of the Edge's static HTML answers: nothing but [`PAGE_STYLE`], by hash.
 pub const HTML_CSP: &str = "default-src 'none'; \
-     style-src 'sha256-WxDeFIp1t5Ol8eZyec+rR35QwEEtvnlAyq4R5lJ04VQ='; \
+     style-src 'sha256-Ch5TRmFazfadRLDrBlOFS+j8YnXRBOYTLru3LsvAhW8='; \
      base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /// The style of the static pages: the challenge page's card, light and dark
 /// (I-61). A change needs the new hash in [`HTML_CSP`]; a test compares them.
@@ -46,8 +46,9 @@ main{width:100%;max-width:30rem;padding:1.5rem 1rem;background:var(--card);borde
 h1{margin:0 0 .5rem;font-size:1.3rem;font-weight:600}
 h2{margin:1.5rem 0 .25rem;font-size:1rem;font-weight:600}
 p{margin:.5rem 0}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 .go{display:inline-block;margin-top:.25rem;padding:.55rem 1.4rem;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
-.go:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 .rid{margin-top:1.5rem;color:var(--muted);font-size:.85rem}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 "#;
@@ -80,20 +81,37 @@ pub(crate) fn safe_id(request_id: &str) -> &str {
 }
 
 /// A static page (I-61): Chinese first, English below it, the request id last;
-/// with `reopen`, a link to that path.
-fn notice(title: (&str, &str), zh: &str, en: &str, reopen: Option<&str>, id: &str) -> String {
-    let mut link = String::new();
-    if let Some(path) = reopen {
-        link.push_str("<p><a class=\"go\" href=\"");
-        escape_html_into(path, &mut link);
-        link.push_str("\">重新打开页面 · Open the page again</a></p>");
-    }
+/// with `reopen`, a link to that path. `help` is the site's `help_path`: `/`,
+/// its default, means there is no help page to link to (I-62).
+fn notice(
+    title: (&str, &str),
+    zh: &str,
+    en: &str,
+    reopen: Option<&str>,
+    help: &str,
+    id: &str,
+) -> String {
+    let link = |class: &str, path: &str, label: &str| {
+        let mut out = format!("<p><a{class} href=\"");
+        escape_html_into(path, &mut out);
+        out.push_str("\">");
+        out.push_str(label);
+        out.push_str("</a></p>");
+        out
+    };
+    let reopen = reopen.map_or_else(String::new, |path| {
+        link(" class=\"go\"", path, "重新打开页面 · Open the page again")
+    });
+    let help = match help {
+        "" | "/" => String::new(),
+        path => link("", path, "排查问题 · Troubleshoot"),
+    };
     format!(
         "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
          <title>{} · {}</title><style>{PAGE_STYLE}</style></head><body><main>\
-         <h1>{}</h1><p>{zh}</p>{link}\
-         <div lang=\"en\"><h2>{}</h2><p>{en}</p></div>\
+         <h1>{}</h1><p>{zh}</p>{reopen}\
+         <div lang=\"en\"><h2>{}</h2><p>{en}</p></div>{help}\
          <p class=\"rid\">请求 ID · Request ID<br><code>{id}</code></p>\
          </main></body></html>\n",
         title.0, title.1, title.0, title.1
@@ -175,8 +193,8 @@ impl EdgeResponse {
     }
 
     /// BLOCK (§9.9): 403, a generic page with the request id, or
-    /// `{"error":"mg_blocked","request_id":"…"}`.
-    pub fn blocked(request_id: &str, navigation: bool) -> Self {
+    /// `{"error":"mg_blocked","request_id":"…"}`. `help`: see [`notice`].
+    pub fn blocked(request_id: &str, navigation: bool, help: &str) -> Self {
         let id = safe_id(request_id);
         Self::page(
             403,
@@ -187,6 +205,7 @@ impl EdgeResponse {
                 "This visit did not pass the site's security check. If this is a mistake, \
                  please send the request ID below to the site's administrator.",
                 None,
+                help,
                 id,
             ),
             format!("{{\"v\":2,\"error\":\"mg_blocked\",\"request_id\":\"{id}\"}}"),
@@ -197,15 +216,20 @@ impl EdgeResponse {
     /// The HTML answer to a navigation without the `MG-Proof` its
     /// `proof = required` route needs (a form POST, Phase 2 spec §9.1): the
     /// §9.9 block page format, 403.
-    pub fn proof_required_page(request_id: &str) -> Self {
-        Self::blocked(request_id, true)
+    pub fn proof_required_page(request_id: &str, help: &str) -> Self {
+        Self::blocked(request_id, true, help)
     }
 
     /// RATE_LIMIT (§9.9, §10.3): 429 + `Retry-After`, a short page ("访问过
     /// 于频繁") with the request id, or `{"error":"mg_rate_limited",
     /// "retry_after":N,"request_id":"…"}`.
-    pub fn rate_limited(request_id: &str, retry_after_s: u32, navigation: bool) -> Self {
-        Self::rate_limited_at(request_id, retry_after_s, navigation, "")
+    pub fn rate_limited(
+        request_id: &str,
+        retry_after_s: u32,
+        navigation: bool,
+        help: &str,
+    ) -> Self {
+        Self::rate_limited_at(request_id, retry_after_s, navigation, "", help)
     }
 
     /// [`Self::rate_limited`] whose page links to `reopen`, a valid `ret`
@@ -216,6 +240,7 @@ impl EdgeResponse {
         retry_after_s: u32,
         navigation: bool,
         reopen: &str,
+        help: &str,
     ) -> Self {
         let id = safe_id(request_id);
         // Nobody counts 3600 seconds.
@@ -239,6 +264,7 @@ impl EdgeResponse {
                 &zh,
                 &en,
                 Some(reopen),
+                help,
                 id,
             ),
             format!(
@@ -266,17 +292,18 @@ impl EdgeResponse {
     pub fn for_enforcement(
         e: Enforcement,
         request_id: &str,
+        help: &str,
         navigation: impl FnOnce() -> bool,
     ) -> Option<Self> {
         Some(match e {
             Enforcement::Forward => return None,
-            Enforcement::Block => Self::blocked(request_id, navigation()),
+            Enforcement::Block => Self::blocked(request_id, navigation(), help),
             Enforcement::RateLimit { retry_after_s } => {
-                Self::rate_limited(request_id, retry_after_s, navigation())
+                Self::rate_limited(request_id, retry_after_s, navigation(), help)
             }
             // D-23: never a `C` for an unknown client IP.
             Enforcement::ChallengeClientIpUnknown => {
-                Self::rate_limited(request_id, CLIENT_IP_UNKNOWN_RETRY_S, navigation())
+                Self::rate_limited(request_id, CLIENT_IP_UNKNOWN_RETRY_S, navigation(), help)
             }
             // Answered by the proxy (a `C`, or the recovery `C` of §9.1).
             Enforcement::Challenge(_) | Enforcement::ProofRequired => Self::internal_unavailable(),
@@ -428,10 +455,10 @@ mod tests {
             EdgeResponse::protocol(Reject::HeaderTooLarge),
             EdgeResponse::protocol(Reject::BadMethod),
             EdgeResponse::protocol(Reject::BadHost),
-            EdgeResponse::blocked(ID, true),
-            EdgeResponse::blocked(ID, false),
-            EdgeResponse::rate_limited(ID, 7, true),
-            EdgeResponse::rate_limited(ID, 7, false),
+            EdgeResponse::blocked(ID, true, HELP),
+            EdgeResponse::blocked(ID, false, HELP),
+            EdgeResponse::rate_limited(ID, 7, true, HELP),
+            EdgeResponse::rate_limited(ID, 7, false, HELP),
             EdgeResponse::too_early(),
         ] {
             let h = resp.header().unwrap();
@@ -460,6 +487,7 @@ mod tests {
     }
 
     const ID: &str = "0123456789abcdef0123456789abcdef";
+    const HELP: &str = "/help/verification";
 
     fn hdrs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = list
@@ -473,7 +501,7 @@ mod tests {
     #[test]
     fn answers_by_enforcement() {
         use mg_core::ChallengeType;
-        let answer = |e| EdgeResponse::for_enforcement(e, ID, || false).map(|r| r.status);
+        let answer = |e| EdgeResponse::for_enforcement(e, ID, HELP, || false).map(|r| r.status);
         assert_eq!(answer(Enforcement::Forward), None);
         assert_eq!(answer(Enforcement::Block), Some(403));
         assert_eq!(
@@ -486,14 +514,16 @@ mod tests {
             Some(503)
         );
         assert_eq!(answer(Enforcement::TooEarly), Some(425));
-        let r = EdgeResponse::for_enforcement(Enforcement::ChallengeClientIpUnknown, ID, || true)
-            .unwrap();
+        let r =
+            EdgeResponse::for_enforcement(Enforcement::ChallengeClientIpUnknown, ID, HELP, || true)
+                .unwrap();
         assert_eq!(r.status, 429);
         assert_eq!(r.content_type, HTML);
         assert!(r.headers.contains(&("Retry-After", "5".to_string())));
         // Forwarded requests never pay for the header scan.
         assert!(
-            EdgeResponse::for_enforcement(Enforcement::Forward, ID, || unreachable!()).is_none()
+            EdgeResponse::for_enforcement(Enforcement::Forward, ID, HELP, || unreachable!())
+                .is_none()
         );
         for e in [
             Enforcement::Forward,
@@ -523,14 +553,14 @@ mod tests {
     /// §9.9 bodies: the request id and nothing else about the decision.
     #[test]
     fn block_and_rate_limit_bodies() {
-        let b = EdgeResponse::blocked(ID, false);
+        let b = EdgeResponse::blocked(ID, false, HELP);
         assert_eq!((b.status, b.content_type), (403, JSON));
         let v: serde_json::Value = serde_json::from_str(b.body_text()).unwrap();
         assert_eq!(
             v,
             serde_json::json!({"v": 2, "error": "mg_blocked", "request_id": ID})
         );
-        let r = EdgeResponse::rate_limited(ID, 30, false);
+        let r = EdgeResponse::rate_limited(ID, 30, false, HELP);
         let v: serde_json::Value = serde_json::from_str(r.body_text()).unwrap();
         assert_eq!(
             v,
@@ -543,13 +573,13 @@ mod tests {
         assert_eq!(h.headers["mg-error"], "mg_rate_limited");
         assert_eq!(b.header().unwrap().headers["mg-error"], "mg_blocked");
         assert!(
-            !EdgeResponse::blocked(ID, true)
+            !EdgeResponse::blocked(ID, true, HELP)
                 .header()
                 .unwrap()
                 .headers
                 .contains_key("mg-error")
         );
-        let page = EdgeResponse::rate_limited(ID, 30, true);
+        let page = EdgeResponse::rate_limited(ID, 30, true, HELP);
         assert!(page.body_text().contains("访问过于频繁") && page.body_text().contains(ID));
         assert!(page.body_text().contains("请 30 秒后再试。"));
         assert!(page.body_text().contains("<a class=\"go\" href=\"\">"));
@@ -558,15 +588,15 @@ mod tests {
         assert_eq!(h.headers["x-frame-options"], "DENY");
         assert_eq!(h.headers["referrer-policy"], "same-origin");
         assert_eq!(h.headers["content-security-policy"], HTML_CSP);
-        let page = EdgeResponse::blocked(ID, true);
+        let page = EdgeResponse::blocked(ID, true, HELP);
         assert!(
             page.body_text()
                 .contains("请把下面的请求 ID 告诉网站管理员")
         );
-        assert!(page.body_text().contains(ID) && !page.body_text().contains("<a "));
+        assert!(page.body_text().contains(ID));
         assert!(!page.body_text().contains("<script"));
         // Anything that is not an Edge request id never reaches a body.
-        let odd = EdgeResponse::blocked("<script>", true);
+        let odd = EdgeResponse::blocked("<script>", true, HELP);
         assert!(!odd.body_text().contains("<script>"));
     }
 
@@ -579,8 +609,8 @@ mod tests {
             "HTML_CSP needs style-src 'sha256-{hash}'"
         );
         for page in [
-            EdgeResponse::blocked(ID, true),
-            EdgeResponse::rate_limited(ID, 7, true),
+            EdgeResponse::blocked(ID, true, HELP),
+            EdgeResponse::rate_limited(ID, 7, true, HELP),
         ] {
             assert_eq!(page.body_text().matches("<style").count(), 1);
             assert!(
@@ -591,15 +621,47 @@ mod tests {
         }
     }
 
+    /// I-62: a visitor who is stuck can reach the site's help page; `/`, the
+    /// default, is the home page and no help.
+    #[test]
+    fn pages_link_to_the_help_page_only_when_there_is_one() {
+        let link = "<a href=\"/help/verification\">排查问题 · Troubleshoot</a>";
+        for page in [
+            EdgeResponse::blocked(ID, true, HELP),
+            EdgeResponse::proof_required_page(ID, HELP),
+            EdgeResponse::rate_limited(ID, 7, true, HELP),
+            EdgeResponse::for_enforcement(Enforcement::Block, ID, HELP, || true).unwrap(),
+        ] {
+            assert_eq!(page.body_text().matches(link).count(), 1);
+        }
+        for none in ["/", ""] {
+            assert!(
+                !EdgeResponse::blocked(ID, true, none)
+                    .body_text()
+                    .contains("<a ")
+            );
+            assert!(
+                !EdgeResponse::rate_limited(ID, 7, true, none)
+                    .body_text()
+                    .contains("排查问题")
+            );
+        }
+        let odd = EdgeResponse::blocked(ID, true, "/a\"><script>");
+        assert!(
+            odd.body_text()
+                .contains("href=\"/a&quot;&gt;&lt;script&gt;\"")
+        );
+    }
+
     #[test]
     fn rate_limit_page_wording_and_link() {
-        let page = |s| EdgeResponse::rate_limited(ID, s, true);
+        let page = |s| EdgeResponse::rate_limited(ID, s, true, HELP);
         assert!(page(119).body_text().contains("请 119 秒后再试。"));
         assert!(page(121).body_text().contains("请 3 分钟后再试。"));
         assert!(page(3600).body_text().contains("in 60 minutes."));
         // The header stays exact.
         assert_eq!(page(121).header().unwrap().headers["retry-after"], "121");
-        let at = EdgeResponse::rate_limited_at(ID, 7, true, "/a?b=\"1\"&c");
+        let at = EdgeResponse::rate_limited_at(ID, 7, true, "/a?b=\"1\"&c", HELP);
         assert!(at.body_text().contains("href=\"/a?b=&quot;1&quot;&amp;c\""));
     }
 

@@ -504,7 +504,12 @@ pub fn respond(req: &ChallengeRequest<'_>, rng: &dyn Rng) -> (EdgeResponse, Chal
                 interactive::issue_gate(req.state, req.site_id, ix, ip, now_us)
             {
                 return (
-                    EdgeResponse::rate_limited(req.request_id, retry_after_s, req.navigation),
+                    EdgeResponse::rate_limited(
+                        req.request_id,
+                        retry_after_s,
+                        req.navigation,
+                        &b.help_path,
+                    ),
                     ChallengeAnswer::RateLimited,
                 );
             }
